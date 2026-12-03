@@ -1292,9 +1292,14 @@ by ZXLee
       completeByNoMore(data, nomore);
     })
   }
-  // 请求结束(失败)调用此方法，将自动展示失败页面
+  // 请求失败时调用此方法，展示对应的失败状态
   const completeByError = () => {
     isLoadFailed.value = true;
+    if (queryFrom.value === Enum.QueryFrom.LoadMore && loadMoreStatus.value === Enum.More.Loading) {
+      // 加载更多发起请求时已递增页码，回退后可重试同一页
+      pageNo.value--;
+      loadMoreStatus.value = Enum.More.Fail;
+    }
     endRefresh();
   }
   // 刷新列表数据，pageNo and pageSize不会重置，列表数据会重新从服务端获取
