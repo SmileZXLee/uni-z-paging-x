@@ -1424,9 +1424,9 @@ by ZXLee
   // 下拉刷新被复位事件
   const _onRefresherrestore = (e: RefresherEvent) => {
     emit('refresherrestore', e);
-    _cleanRefresherEndAnimateTimer();
-    // 如果当前正处于complete延迟状态，不要立即切回default，等动画完成后再切
+    // 刷新完成状态由回弹定时器复位，同时解除加载锁定
     if (refresherStatus.value !== Enum.Refresher.Complete) {
+      _cleanRefresherEndAnimateTimer();
       refresherStatus.value = Enum.Refresher.Default;
     }
   }
