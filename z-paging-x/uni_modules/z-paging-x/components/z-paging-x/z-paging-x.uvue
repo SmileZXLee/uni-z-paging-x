@@ -123,10 +123,10 @@ by ZXLee
           <z-paging-load-more v-else :status="loadMoreStatus" :default-text="loadMoreDefaultText" :loading-text="loadMoreLoadingText" :no-more-text="loadMoreNoMoreText" :fail-text="loadMoreFailText" :theme-style="finalLoadingMoreThemeStyle" @clickMore="_handleLoadMore"/>
         </template>
       </view>
-      <view :class="showEmpty ? 'zpx-flex1' : ''" :style="[chatRecordRotateStyle]">
+      <view :class="showEmpty && swiper == null ? 'zpx-flex1' : ''" :style="[scrollPlaceholderStyle]">
         <template v-if="showEmpty">
           <!-- #ifdef VUE3-VAPOR || WEB -->
-          <view class="zpx-empty-fill" :style="{ height: listHeight > 0 ? listHeight + 'px' : 'auto' }">
+          <view class="zpx-empty-fill" :style="{ height: swiper != null ? '100%' : (listHeight > 0 ? listHeight + 'px' : 'auto') }">
           <!-- #endif -->
           <slot v-if="$slots['empty']" :isLoadFailed="isLoadFailed" name="empty" />
           <z-paging-x-empty v-else :empty-text="!isLoadFailed ? emptyText : emptyErrorText" :empty-img="!isLoadFailed ? emptyImg : emptyErrorImg" :is-load-failed="isLoadFailed" :show-empty-reload="isLoadFailed" @reload="reload"/>
@@ -211,7 +211,8 @@ by ZXLee
    *   }
    * }
    */
-  import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, useSlots } from 'vue'
+  import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, useSlots, inject } from 'vue'
+  import { PagingSwiperList, PagingSwiperContext } from './types/swiper.uts'
   import zPagingRefresher from './components/z-paging-refresher.uvue'
   import zPagingLoadMore from './components/z-paging-load-more.uvue'
   import zPagingXEmpty from '../z-paging-x-empty/z-paging-x-empty.uvue'
@@ -221,6 +222,11 @@ by ZXLee
   import { updateRefesrherTime, getTime } from './utils/index.uts'
 
   const props = defineProps({
+    // 由 z-paging-x-swiper 设置，只在该容器内参与分页和滚动协调。
+    swiperIndex: {
+      type: Number,
+      default: -1
+    },
     /**
      * @description 自定义初始的pageNo，默认为1
      * @default 1
@@ -794,6 +800,7 @@ by ZXLee
   }>()
 
   const slots = useSlots()
+  const swiper = props.swiperIndex >= 0 ? inject<PagingSwiperContext | null>('z-paging-x-swiper', null) : null
 
   // z-paging-x的根节点
   const zPagingX = ref<UniElement | null>(null)
@@ -1029,6 +1036,15 @@ by ZXLee
   const chatRecordRotateStyle = computed((): UTSJSONObject => {
     return isChatRecordModeAndInversion.value ? { transform: 'scale(1, -1)' } : {};
   })
+  // 吸顶页在加载、空数据和失败时共用剩余高度，切页对齐时仍能滚过整个 header。
+  const scrollPlaceholderStyle = computed((): UTSJSONObject => {
+    // #ifndef APP
+    if (swiper != null && totalData.value.length == 0) {
+      return { height: swiper.getBodyHeight() + 'px' };
+    }
+    // #endif
+    return chatRecordRotateStyle.value;
+  })
   // slot=bottom容器样式
   const bottomContainerStyle = computed((): UTSJSONObject => {
     return props.bottomBgColor.length > 0 ? { backgroundColor: props.bottomBgColor } : {};
@@ -1140,6 +1156,7 @@ by ZXLee
   // emit query事件
   const _emitQuery = (pageNoValue: number, pageSizeValue: number) => {
     isLoading.value = true;
+    swiper?.query(props.swiperIndex, pageNoValue, pageSizeValue, queryFrom.value);
     emit('query', pageNoValue, pageSizeValue, queryFrom.value);
   }
   // 清理下拉刷新complete延迟定时器
@@ -1623,6 +1640,8 @@ by ZXLee
   // 处理加载更多数据
   const _handleLoadMore = () => {
     if (!props.loadMoreEnabled || isLoading.value || loadMoreStatus.value === Enum.More.NoMore) return;
+    // 首屏失败后，收起吸顶页的 header 也可能触底，重试必须从第一页开始。
+    if (swiper != null && totalData.value.length == 0) return;
     // 将底部加载更多状态设置为加载中
     loadMoreStatus.value = Enum.More.Loading;
     pageNo.value ++;
@@ -1670,6 +1689,30 @@ by ZXLee
   }
 
   onMounted(() => {
+    // 按选项卡下标注册，先于首次自动 query。
+    if (swiper != null) {
+      swiper.register(props.swiperIndex, {
+        complete, completeByError, completeByTotal, completeByNoMore, reload,
+        isLoading: (): boolean => isLoading.value,
+        getTop: (): number => {
+          // #ifdef WEB
+          const list = _getListElement();
+          if (list != null) return list.scrollTop;
+          // #endif
+          return oldScrollTop.value;
+        },
+        setTop: (offset: number) => {
+          // #ifdef WEB
+          const list = _getListElement();
+          if (list != null) {
+            list.scrollTop = offset;
+            return;
+          }
+          // #endif
+          scrollToY(offset, false);
+        }
+      } as PagingSwiperList)
+    }
     pageNo.value = props.defaultPageNo;
     // #ifdef VUE3-VAPOR || WEB
     listMounted = true;
@@ -1717,6 +1760,7 @@ by ZXLee
   })
 
   onBeforeUnmount(() => {
+    swiper?.register(props.swiperIndex, null);
     // #ifdef VUE3-VAPOR || WEB
     listMounted = false;
     _disconnectListObserver();

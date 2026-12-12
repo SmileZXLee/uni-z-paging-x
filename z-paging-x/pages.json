@@ -44,6 +44,9 @@
 			"style" : 
 			{
 				"navigationBarTitleText" : "滑动切换选项卡+吸顶演示",
+				// #ifndef APP
+				"disableScroll" : true,
+				// #endif
 				"enablePullDownRefresh" : false
 			}
 		},

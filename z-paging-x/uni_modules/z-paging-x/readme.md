@@ -91,6 +91,28 @@ npm update z-paging-x
 </script>
 ```
 
+### 吸顶选项卡与横滑分页
+
+`z-paging-x-swiper` 为每个选项卡管理一个 `z-paging-x`。首次选中时加载数据，切换时对齐头部，吸顶后各页独立记住阅读位置。完整示例见 `pages/sticky-swiper-demo/sticky-swiper-demo.uvue`。
+
+```html
+<z-paging-x-swiper ref="paging" v-model:current="current" :count="tabList.length" @query="queryList">
+  <template #header><text>向上滑动收起头部</text></template>
+  <template #tabs>
+    <common-tabs :list="tabList" :current="current" @change="tabChange" />
+  </template>
+  <template #item="{ item }">
+    <text>{{ (item as ListItem).title }}</text>
+  </template>
+</z-paging-x-swiper>
+```
+
+- `count` 为选项卡数量，`current` 从 0 开始。点击标签时将 `current` 设为目标下标。示例中的 `common-tabs` 可换成自己的标签栏。
+- `#header` 随列表收起，`#tabs` 保持吸顶。`#item` 接收 `item`、行下标 `index` 和选项卡下标 `tabIndex`。组件已创建列表项，只需填写行内容。
+- `#refresher` 接收 `refresherStatus`，下拉时显示在 `#header` 上方。自定义刷新头时将 `refresher-threshold` 设为刷新头的像素高度，默认 40。可通过 `refresher-enabled` 关闭刷新，通过 `default-page-size` 设置每页条数。
+- `@query(tabIndex, pageNo, pageSize, from)` 中使用发起请求时的 `tabIndex` 回填，避免切页时把结果写入其他列表。将 `ref="paging"` 声明为 `ref<ZPagingXSwiperComponentPublicInstance | null>(null)`，成功时调用 `paging.value?.complete(tabIndex, data)`，失败时调用 `paging.value?.completeByError(tabIndex)`。也可用 `completeByTotal(tabIndex, data, total)` 或 `completeByNoMore(tabIndex, data, noMore)`。`reload()` 重新加载当前页。
+- 容器需要有确定的可用高度。页面在 `pages.json` 中关闭系统下拉刷新，Web 和小程序可设置 `disableScroll: true` 防止页面与列表同时滚动。窗口大小或头部高度改变后，在 `nextTick` 中调用 `updateLayout()` 重新测量。`@transition`、`@animationfinish` 和 `@resize(width)` 可用于同步标签栏指示线。
+
 ### props
 
 #### 支持全局配置（非必须）

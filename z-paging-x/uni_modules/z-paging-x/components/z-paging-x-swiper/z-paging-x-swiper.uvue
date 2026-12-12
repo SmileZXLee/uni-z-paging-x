@@ -1,0 +1,496 @@
+<!-- 吸顶选项卡。各页独立分页，App 使用原生嵌套滚动，Web 和小程序仅保留一个纵向滚动区域。 -->
+<template>
+  <view ref="viewport" class="zpx-swiper-root">
+    <!-- #ifdef APP -->
+    <z-paging-x ref="outer" list-is="scroll-view" :rebound="false" :refresher-only="true"
+      :refresher-enabled="refresherEnabled" :refresher-threshold="threshold"
+      <!-- #ifndef VUE3-VAPOR -->
+      :start-nested-scroll="true" :nested-scroll-child="listId(active)" @nestedprescroll="onNestedPreScroll"
+      <!-- #endif -->
+      @refresh="refreshActive">
+      <template #refresher="{ refresherStatus }">
+        <slot v-if="$slots['refresher']" name="refresher" :refresherStatus="refresherStatus" />
+        <z-paging-refresher v-else :status="refresherStatus" />
+      </template>
+    <!-- #endif -->
+    <!-- #ifdef WEB -->
+    <!-- 刷新头在整个内容区上方占位，不单独对列表做位移。 -->
+    <view v-if="refresherEnabled" ref="pullView" class="zpx-swiper-pull">
+      <slot v-if="$slots['refresher']" name="refresher" :refresherStatus="pullStatus" />
+      <z-paging-refresher v-else :status="pullStatus" />
+    </view>
+    <view class="zpx-swiper-content">
+    <!-- #endif -->
+    <!-- #ifndef APP -->
+    <view ref="stickyHeader" class="zpx-swiper-header">
+    <!-- #endif -->
+      <view ref="header"><slot name="header" /></view>
+      <!-- #ifdef APP -->
+      <view class="zpx-swiper-content">
+      <!-- #endif -->
+      <view ref="tabBar" class="zpx-swiper-tabs"><slot name="tabs" /></view>
+    <!-- #ifndef APP -->
+    </view>
+    <!-- #endif -->
+    <swiper class="zpx-swiper" :current="active" @change="onChange" @transition="onTransition" @animationfinish="onFinish">
+      <swiper-item v-for="(page, index) in pages" :key="index" class="zpx-swiper-item"
+        <!-- #ifdef WEB -->
+        @touchstart="onTouchStart(index, $event)" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
+        <!-- #endif -->
+      >
+        <z-paging-x v-if="page.loaded" v-model="page.rows" :swiper-index="index" :list-id="listId(index)"
+          :default-page-size="defaultPageSize" :clean-list-when-reload="false" :show-refresher-when-reload="false"
+          <!-- #ifdef APP -->
+          :refresher-enabled="false"
+          <!-- #ifndef VUE3-VAPOR -->
+          :custom-nested-scroll="true"
+          <!-- #endif -->
+          <!-- #ifdef VUE3-VAPOR -->
+          associative-container="nested-scroll-view" :rebound="false"
+          <!-- #endif -->
+          <!-- #endif -->
+          <!-- #ifndef APP -->
+          list-is="scroll-view" :scroll-to-top-when-reload="false" @scroll="onScroll(index, $event)"
+          <!-- #ifdef WEB -->
+          :refresher-enabled="false"
+          <!-- #endif -->
+          <!-- #ifndef WEB -->
+          :refresher-enabled="refresherEnabled" :refresher-threshold="threshold"
+          @refresherpulling="onPull(index, $event, false)" @refresherrefresh="onPull(index, threshold, true)"
+          @refresherrestore="onPull(index, 0, true)" @refresherabort="onPull(index, 0, true)"
+          <!-- #endif -->
+          <!-- #endif -->
+        >
+          <!-- #ifdef APP -->
+          <list-item v-for="(item, rowIndex) in page.rows" :key="rowIndex">
+            <slot name="item" :item="item" :index="rowIndex" :tabIndex="index" />
+          </list-item>
+          <!-- #endif -->
+          <!-- #ifndef APP -->
+          <!-- #ifndef WEB -->
+          <template #refresher="{ refresherStatus }">
+            <slot v-if="$slots['refresher']" name="refresher" :refresherStatus="refresherStatus" />
+            <z-paging-refresher v-else :status="refresherStatus" />
+          </template>
+          <!-- #endif -->
+          <view :style="{ paddingTop: (headerHeight + tabsHeight) + 'px', minHeight: (page.rows.length > 0 ? viewportHeight + headerHeight : 0) + 'px' }">
+            <view v-for="(item, rowIndex) in page.rows" :key="rowIndex">
+              <slot name="item" :item="item" :index="rowIndex" :tabIndex="index" />
+            </view>
+          </view>
+          <!-- #endif -->
+        </z-paging-x>
+      </swiper-item>
+    </swiper>
+    <!-- #ifdef APP -->
+      </view>
+    </z-paging-x>
+    <!-- #endif -->
+    <!-- #ifdef WEB -->
+    </view>
+    <!-- #endif -->
+  </view>
+</template>
+
+<script setup lang="uts">
+  import { ref, computed, watch, provide, onMounted, onBeforeUnmount, nextTick } from 'vue'
+  import zPagingX from '../z-paging-x/z-paging-x.uvue'
+  import zPagingRefresher from '../z-paging-x/components/z-paging-refresher.uvue'
+  import { gc } from '../z-paging-x/config/index.uts'
+  import Enum from '../z-paging-x/enums/index.uts'
+  import { PagingSwiperContext, PagingSwiperList } from '../z-paging-x/types/swiper.uts'
+
+  type SwiperPage = { loaded: boolean, rows: any[] }
+
+  const props = defineProps({
+    // 选项卡数量和选中的下标，支持 v-model:current。
+    count: { type: Number, required: true },
+    current: { type: Number, default: 0 },
+    defaultPageSize: { type: Number, default: gc<number>('default-page-size', 10) },
+    refresherEnabled: { type: Boolean, default: gc<boolean>('refresher-enabled', true) },
+    // 使用自定义刷新头时指定其高度（px）。
+    refresherThreshold: { type: Number, default: gc<number>('refresher-threshold', 40) }
+  })
+  const emit = defineEmits<{
+    (e: 'update:current', index: number): void
+    (e: 'query', index: number, pageNo: number, pageSize: number, from: string): void
+    (e: 'transition', event: SwiperTransitionEvent): void
+    (e: 'animationfinish', event: SwiperAnimationFinishEvent): void
+    (e: 'resize', width: number): void
+  }>()
+
+  const threshold = computed((): number => props.refresherThreshold > 0 ? props.refresherThreshold : 40)
+  const viewport = ref<UniElement | null>(null)
+  const header = ref<UniElement | null>(null)
+  const tabBar = ref<UniElement | null>(null)
+  const headerHeight = ref(0)
+  const pages = ref<SwiperPage[]>([])
+  const active = ref(0)
+  const lists = new Map<string, PagingSwiperList>()
+  const prefix = 'zpx-swiper-' + getCurrentInstance()!.uid.toFixed(0) + '-'
+  const listId = (index: number): string => prefix + index.toFixed(0)
+  const getList = (index: number): PagingSwiperList | null => lists.get(listId(index)) ?? null
+  // 页面切换后仍由原请求对应的子列表接收结果。
+  const refreshing = new Set<string>()
+
+  // #ifdef APP
+  const outer = ref<ZPagingXComponentPublicInstance | null>(null)
+  // #ifndef VUE3-VAPOR
+  const onNestedPreScroll = (event: NestedPreScrollEvent, target: UniElement) => {
+    const dy = Math.min(event.deltaY, headerHeight.value - target.scrollTop)
+    if (dy <= 0) return
+    target.scrollBy(event.deltaX, dy.toFloat())
+    event.consumed(event.deltaX, dy.toFloat())
+  }
+  // #endif
+  // #endif
+
+  // #ifndef APP
+  const viewportHeight = ref(0)
+  const tabsHeight = ref(0)
+  const stickyHeader = ref<UniElement | null>(null)
+  let collapsed = 0
+  let pullOffset = 0
+  const pullHeights = new Map<number, number>()
+  // #ifdef WEB
+  const pullView = ref<UniElement | null>(null)
+  const pullStatus = ref(Enum.Refresher.Default)
+  // #endif
+  // 逐帧只改头部节点，避免重新计算所有已加载页的 item 插槽。
+  const moveHeader = () => {
+    let y = -collapsed
+    // #ifndef WEB
+    y += pullOffset
+    // #endif
+    stickyHeader.value?.style?.setProperty('transform', 'translateY(' + y + 'px)')
+  }
+  const setPullOffset = (distance: number, animate: boolean) => {
+    pullOffset = Math.max(0, distance)
+    const duration = animate ? '300ms' : '0ms'
+    // #ifdef WEB
+    pullView.value?.style?.setProperty('transition-duration', duration)
+    pullView.value?.style?.setProperty('height', pullOffset + 'px')
+    // #endif
+    // #ifndef WEB
+    stickyHeader.value?.style?.setProperty('transition-duration', duration)
+    moveHeader()
+    // #endif
+  }
+  const onPull = (index: number, distance: number, animate: boolean) => {
+    pullHeights.set(index, distance)
+    if (index != active.value) return
+    // #ifdef WEB
+    if (distance > 0 && collapsed > 0) {
+      collapsed = 0
+      moveHeader()
+    }
+    if (!animate) {
+      pullStatus.value = distance >= threshold.value ? Enum.Refresher.ReleaseToRefresh : Enum.Refresher.Default
+    } else if (distance > 0) {
+      pullStatus.value = Enum.Refresher.Loading
+    } else {
+      pullStatus.value = pullStatus.value == Enum.Refresher.Loading ? Enum.Refresher.Complete : Enum.Refresher.Default
+    }
+    // #endif
+    setPullOffset(distance, animate)
+  }
+  const onScroll = (index: number, event: ScrollEvent) => {
+    if (index != active.value) return
+    const offset = Math.min(headerHeight.value, Math.max(0, event.detail.scrollTop))
+    if (offset == collapsed) return
+    // #ifndef WEB
+    stickyHeader.value?.style?.setProperty('transition-duration', '0ms')
+    // #endif
+    collapsed = offset
+    moveHeader()
+  }
+
+  // 只有切页、首次渲染和布局改变才写 scrollTop。保留已吸顶页面各自的阅读位置。
+  const heights = new Map<number, number>()
+  let preview = -1
+  let savedTop = -1
+  let switching = false
+  const align = (index: number) => {
+    const list = getList(index)
+    if (list == null || viewportHeight.value <= 0) return
+    const top = list.getTop()
+    const previous = heights.get(index) ?? headerHeight.value
+    heights.set(index, headerHeight.value)
+    const offset = collapsed >= headerHeight.value - 1 && top >= previous - 1
+      ? headerHeight.value + Math.max(0, top - previous) : collapsed
+    if (Math.abs(top - offset) >= 1) list.setTop(offset)
+  }
+  let pending = false
+  const scheduleAlign = () => {
+    if (pending) return
+    pending = true
+    const apply = () => {
+      pending = false
+      align(active.value)
+    }
+    // #ifdef WEB
+    // 等 scroll-view 挂载后的初始 scrollTop 写入完成。
+    requestAnimationFrame(apply)
+    // #endif
+    // #ifndef WEB
+    nextTick(apply)
+    // #endif
+  }
+  const resetPreview = (target: number) => {
+    if (preview >= 0 && preview != target && savedTop >= 0) {
+      getList(preview)?.setTop(savedTop)
+    }
+    preview = -1
+    savedTop = -1
+  }
+  // #endif
+
+  const updateLayout = async () => {
+    const root = viewport.value
+    const banner = header.value
+    const bar = tabBar.value
+    if (root == null || banner == null || bar == null) return
+    const area = await root.getBoundingClientRectAsync()!
+    const rect = await banner.getBoundingClientRectAsync()!
+    if (area.height <= 0) return
+    emit('resize', area.width)
+    // #ifndef APP
+    const tabs = await bar.getBoundingClientRectAsync()!
+    tabsHeight.value = tabs.height
+    viewportHeight.value = area.height
+    if (headerHeight.value > 0) collapsed = collapsed / headerHeight.value * rect.height
+    moveHeader()
+    scheduleAlign()
+    // #endif
+    headerHeight.value = rect.height
+  }
+
+  const finishRefresh = (index: number) => {
+    if (!refreshing.delete(listId(index))) return
+    // #ifdef APP
+    outer.value?.complete([])
+    // #endif
+    // #ifdef WEB
+    onPull(index, 0, true)
+    // #endif
+  }
+  const refreshActive = () => {
+    const index = active.value
+    const list = getList(index)
+    if (list == null || list.isLoading()) {
+      // #ifdef APP
+      outer.value?.endRefresh()
+      // #endif
+      // #ifdef WEB
+      onPull(index, 0, true)
+      // #endif
+      return
+    }
+    refreshing.add(listId(index))
+    // #ifdef WEB
+    onPull(index, threshold.value, true)
+    // #endif
+    list.reload()
+  }
+
+  // #ifdef WEB
+  // 只接管列表在顶部时起始方向向下的手势，避免斜向横滑误触发刷新。
+  let tracking = -1
+  let startX = 0
+  let startY = 0
+  let pulling = false
+  const onTouchCancel = () => {
+    if (pulling) onPull(tracking, 0, true)
+    tracking = -1
+    pulling = false
+  }
+  const onTouchStart = (index: number, e: UniTouchEvent) => {
+    onTouchCancel()
+    const list = getList(index)
+    if (!props.refresherEnabled || index != active.value || e.touches.length != 1 ||
+        list == null || list.getTop() > 0 || list.isLoading()) return
+    tracking = index
+    startX = e.touches[0].pageX
+    startY = e.touches[0].pageY
+  }
+  const onTouchMove = (e: UniTouchEvent) => {
+    if (tracking != active.value || e.touches.length != 1) return
+    const dx = e.touches[0].pageX - startX
+    const dy = e.touches[0].pageY - startY
+    if (!pulling && dy <= Math.abs(dx)) {
+      tracking = -1
+      return
+    }
+    e.preventDefault()
+    e.stopPropagation()
+    pulling = true
+    onPull(tracking, Math.max(0, Math.min(dy, threshold.value * 2)), false)
+  }
+  const onTouchEnd = () => {
+    if (!pulling || tracking != active.value || pullOffset < threshold.value) {
+      onTouchCancel()
+      return
+    }
+    tracking = -1
+    pulling = false
+    refreshActive()
+  }
+  // #endif
+
+  const register = (index: number, list: PagingSwiperList | null) => {
+    if (list == null) {
+      lists.delete(listId(index))
+      finishRefresh(index)
+      // #ifndef APP
+      heights.delete(index)
+      pullHeights.delete(index)
+      // #endif
+      return
+    }
+    lists.set(listId(index), list)
+    // #ifndef APP
+    if (index == active.value) scheduleAlign()
+    // #endif
+  }
+  const query = (index: number, pageNo: number, pageSize: number, from: string) => {
+    emit('query', index, pageNo, pageSize, refreshing.has(listId(index)) ? Enum.QueryFrom.UserPullDown : from)
+  }
+  provide('z-paging-x-swiper', {
+    register, query,
+    // #ifndef APP
+    getBodyHeight: (): number => Math.max(0, viewportHeight.value - tabsHeight.value)
+    // #endif
+  } as PagingSwiperContext)
+
+  let mounted = false
+  const select = (index: number) => {
+    if (index < 0 || index >= pages.value.length) return
+    if (mounted) pages.value[index].loaded = true
+    if (index == active.value) return
+    // #ifndef APP
+    // #ifdef WEB
+    onTouchCancel()
+    // #endif
+    switching = mounted
+    resetPreview(index)
+    setPullOffset(pullHeights.get(index) ?? 0, false)
+    // #ifdef WEB
+    pullStatus.value = pullOffset > 0 ? Enum.Refresher.Loading : Enum.Refresher.Default
+    // #endif
+    scheduleAlign()
+    // #endif
+    active.value = index
+    if (index != props.current) emit('update:current', index)
+  }
+  watch((): number => props.count, (value: number) => {
+    const count = Math.max(0, Math.floor(value))
+    while (pages.value.length > count) pages.value.pop()
+    while (pages.value.length < count) pages.value.push({ loaded: false, rows: [] as any[] } as SwiperPage)
+    if (count > 0) select(Math.max(0, Math.min(props.current, count - 1)))
+  }, { immediate: true })
+  watch((): number => props.current, (index: number) => { select(index) })
+
+  const onChange = (event: SwiperChangeEvent) => {
+    select(event.detail.current)
+  }
+  const onTransition = (event: SwiperTransitionEvent) => {
+    // #ifndef APP
+    if (!switching) {
+      const dx = event.detail.dx
+      const target = dx == 0 ? -1 : active.value + (dx > 0 ? 1 : -1)
+      if (target != preview) {
+        resetPreview(target)
+        const list = getList(target)
+        if (list != null) {
+          preview = target
+          savedTop = list.getTop()
+          align(target)
+        }
+      }
+    }
+    // #endif
+    emit('transition', event)
+  }
+  const onFinish = (event: SwiperAnimationFinishEvent) => {
+    select(event.detail.current)
+    // #ifndef APP
+    switching = false
+    resetPreview(active.value)
+    // #endif
+    emit('animationfinish', event)
+  }
+
+  const complete = (index: number, data: any[] | null) => {
+    getList(index)?.complete(data)
+    finishRefresh(index)
+  }
+  const completeByError = (index: number) => {
+    getList(index)?.completeByError()
+    finishRefresh(index)
+  }
+  const completeByTotal = (index: number, data: any[] | null, total: number) => {
+    getList(index)?.completeByTotal(data, total)
+    finishRefresh(index)
+  }
+  const completeByNoMore = (index: number, data: any[] | null, noMore: boolean) => {
+    getList(index)?.completeByNoMore(data, noMore)
+    finishRefresh(index)
+  }
+  const reload = () => { getList(active.value)?.reload() }
+  onMounted(() => {
+    // 等外部页面能访问组件 ref 后再挂载首个列表，兼容同步回填。
+    nextTick(() => {
+      mounted = true
+      select(active.value)
+      updateLayout()
+    })
+  })
+  onBeforeUnmount(() => {
+    lists.clear()
+    refreshing.clear()
+  })
+  defineExpose({ complete, completeByError, completeByTotal, completeByNoMore, reload, updateLayout })
+</script>
+
+<style scoped>
+  .zpx-swiper-root {
+    flex: 1;
+    height: 100%;
+    position: relative;
+    overflow: hidden;
+  }
+  .zpx-swiper-content {
+    position: relative;
+    height: 100%;
+    flex-shrink: 0;
+  }
+  .zpx-swiper, .zpx-swiper-item {
+    flex: 1;
+  }
+  /* #ifndef APP */
+  .zpx-swiper-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1;
+    pointer-events: none;
+    transition-property: transform;
+    transition-timing-function: ease;
+  }
+  .zpx-swiper-tabs {
+    pointer-events: auto;
+    background-color: #ffffff;
+  }
+  /* #endif */
+  /* #ifdef WEB */
+  .zpx-swiper-pull {
+    height: 0;
+    flex-shrink: 0;
+    overflow: hidden;
+    justify-content: flex-end;
+    transition-property: height;
+    transition-timing-function: ease;
+  }
+  /* #endif */
+</style>

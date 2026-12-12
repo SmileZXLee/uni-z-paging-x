@@ -1,0 +1,19 @@
+// 每个 swiper 独立提供上下文。懒加载时组件挂载顺序和选项卡顺序可能不同，按 index 注册。
+export type PagingSwiperList = {
+  complete: (data: any[] | null) => void
+  completeByError: () => void
+  completeByTotal: (data: any[] | null, total: number) => void
+  completeByNoMore: (data: any[] | null, noMore: boolean) => void
+  reload: () => void
+  isLoading: () => boolean
+  getTop: () => number
+  setTop: (offset: number) => void
+}
+
+export type PagingSwiperContext = {
+  register: (index: number, list: PagingSwiperList | null) => void
+  query: (index: number, pageNo: number, pageSize: number, from: string) => void
+  // #ifndef APP
+  getBodyHeight: () => number
+  // #endif
+}

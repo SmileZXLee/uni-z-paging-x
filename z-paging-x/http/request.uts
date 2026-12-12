@@ -12,8 +12,8 @@ export type ListItem = {
 // 	queryList: (data: UTSJSONObject) => Promise<UTSJSONObject>
 // }
 
-export function requestList(data: UTSJSONObject): Promise<UTSJSONObject> {
-  return _queryList(data, listCount);
+export function requestList(data: UTSJSONObject, showLoading: boolean = true): Promise<UTSJSONObject> {
+  return _queryList(data, listCount, showLoading);
 }
 
 // 聊天消息(与z-paging聊天记录demo的数据结构一致)
@@ -65,21 +65,21 @@ export function requestChatList(pageNo: number, pageSize: number): Promise<UTSJS
 // 	queryList 
 // } as Request
 
-function _queryList(data: UTSJSONObject, listCount: number): Promise<UTSJSONObject> {
+function _queryList(data: UTSJSONObject, listCount: number, showLoading: boolean): Promise<UTSJSONObject> {
   let pageNo = data['pageNo'] as number;
   let pageSize = data['pageSize'] as number;
   let type = data['type'] as number;
   if (pageNo < 0 || pageSize <= 0) {
-    return _callQueryResult([] as ListItem[]);
+    return _callQueryResult([] as ListItem[], false);
   }
   if (showLog) {
     console.log('%c\n----------请求开始--------', 'color:green;');
     console.info(`请求参数：【pageNo:${pageNo},pageSize:${pageSize}】`)
     console.log('%c----------请求结束--------\n', 'color:green;');
   }
-  uni.showLoading({
-    title: '加载中...'
-  })
+  if (showLoading) {
+    uni.showLoading({ title: '加载中...' })
+  }
   if (pageNo == 0) {
     pageNo = 1;
   }
@@ -93,18 +93,18 @@ function _queryList(data: UTSJSONObject, listCount: number): Promise<UTSJSONObje
   }
   let pageNoIndex = (pageNo - 1) * pageSize;
   if (pageNoIndex + pageSize <= totalPagingList.length) {
-    return _callQueryResult(totalPagingList.splice(pageNoIndex, pageSize));
+    return _callQueryResult(totalPagingList.splice(pageNoIndex, pageSize), showLoading);
   } else if (pageNoIndex < totalPagingList.length) {
-    return _callQueryResult(totalPagingList.splice(pageNoIndex, totalPagingList.length - pageNoIndex));
+    return _callQueryResult(totalPagingList.splice(pageNoIndex, totalPagingList.length - pageNoIndex), showLoading);
   } else {
-    return _callQueryResult([] as ListItem[]);
+    return _callQueryResult([] as ListItem[], showLoading);
   }
 }
 
-function _callQueryResult(arg: ListItem[]): Promise<UTSJSONObject> {
+function _callQueryResult(arg: ListItem[], showLoading: boolean): Promise<UTSJSONObject> {
   return new Promise((resolve, _) => {
     setTimeout(() => {
-      uni.hideLoading();
+      if (showLoading) uni.hideLoading();
       resolve({
         data: arg
       });

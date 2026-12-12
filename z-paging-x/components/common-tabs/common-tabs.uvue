@@ -69,6 +69,7 @@
    * @param {number} percentage - 偏移百分比，应介于 0 和 1 之间，用于计算在移动过程中的线性值.
    */
   function updateTabIndicator(current_index : number, move_to_index : number, percentage : number) {
+    if (current_index < 0 || move_to_index < 0 || current_index >= swiperTabsRect.length || move_to_index >= swiperTabsRect.length) return
     const current_size = swiperTabsRect[current_index]
     const move_to_size = swiperTabsRect[move_to_index]
 
@@ -89,7 +90,7 @@
     // #endif
 
     // 滚动到水平中心位置
-    const scroll_x = x - swiperWidth / 2
+    const scroll_x = Math.max(0, indicator_line_x + (indicator_line_w - swiperWidth) / 2)
     // app 平台后续支持 scrollTo()
     // #ifndef MP-WEIXIN
     tabScroll.value!.scrollLeft = scroll_x
@@ -108,10 +109,7 @@
    * @param {boolean} updateIndicator - 是否更新指示线.
    */
   function setSwiperIndex(index : number, updateIndicator : boolean) {
-    if (swiperIndex.value === index) {
-      return
-    }
-
+    // 滑动取消或回到原页时也要把指示线归位。
     swiperIndex.value = index
 
     if (updateIndicator) {
@@ -125,11 +123,13 @@
   async function cacheTabItemsSize() {
     swiperTabsRect.length = 0;
     const tabs = swipertab.value as UniElement[]
+    let origin = 0
     for (let i = 0; i < tabs.length; i++) {
       const element = tabs[i];
       const rect = await element.getBoundingClientRectAsync()!
+      if (i == 0) origin = rect.left
       swiperTabsRect.push({
-        x: rect.left,
+        x: rect.left - origin,
         w: rect.width
       } as SwiperTabsItem)
     }
@@ -146,6 +146,7 @@
   }
 
   function onSwiperTransition(e : SwiperTransitionEvent) {
+    if (swiperWidth <= 0) return
     // 微信 skyline 每项完成触发 Animationfinish，偏移值重置
     // 微信 webview 全部完成触发 Animationfinish，偏移值累加
     // 在滑动到下一个项的过程中，再次反向滑动，偏移值递减
@@ -156,7 +157,7 @@
     // 计算当前索引并重置差异
     const current_offset_x = offset_x % swiperWidth
     const current_offset_i = offset_x / swiperWidth
-    const current_index = animationFinishIndex + parseInt(current_offset_i + '')
+    const current_index = animationFinishIndex + (current_offset_i < 0 ? Math.ceil(current_offset_i) : Math.floor(current_offset_i))
 
     // 计算目标索引及边界检查
     let move_to_index = current_index
@@ -185,6 +186,13 @@
     animationFinishIndex = e.detail.current
   }
 
+  // 宽度改变后，横滑进度和选中项居中均以新的可视宽度计算。
+  function onSwiperResize(width: number) {
+    if (width <= 0 || width == swiperWidth) return
+    swiperWidth = width
+    updateTabIndicator(swiperIndex.value, swiperIndex.value, 1)
+  }
+
   watch((): number => props.current, (newVal: number) => {
     onTabClick(newVal)
   })
@@ -203,7 +211,8 @@
   // 供父组件通过 ref 调用
   defineExpose({
     onSwiperTransition,
-    onSwiperAnimationfinish
+    onSwiperAnimationfinish,
+    onSwiperResize
   })
 </script>
 
