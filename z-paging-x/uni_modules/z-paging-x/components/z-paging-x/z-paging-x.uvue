@@ -829,7 +829,9 @@ by ZXLee
   // #ifdef VUE3-VAPOR || WEB
   // 列表(list-view/scroll-view)可视高度，蒸汽模式及web端用于撑满空数据图容器，由UniResizeObserver监听列表尺寸变化自动更新
   const listHeight = ref(0)
+  let observedList: UniElement | null = null
   let listResizeObserver: UniResizeObserver | null = null
+  let listMounted = false
   // #endif
 
   // 是否是加载中状态
@@ -1329,6 +1331,45 @@ by ZXLee
     // #endif
     return list.getBoundingClientRectAsync()!;
   }
+  // #ifdef VUE3-VAPOR || WEB
+  const _disconnectListObserver = () => {
+    listResizeObserver?.disconnect();
+    listResizeObserver = null;
+    observedList = null;
+  }
+  const _syncListHeight = () => {
+    if (!listMounted) return;
+    const list = _getListElement();
+    if (list !== observedList) {
+      _disconnectListObserver();
+      listHeight.value = 0;
+      if (list === null) return;
+      observedList = list;
+      listResizeObserver = new UniResizeObserver((entries: Array<UniResizeObserverEntry>) => {
+        if (observedList !== list) return;
+        entries.forEach((entry: UniResizeObserverEntry) => {
+          // 切页或隐藏列表时可能收到零高度，保留上一次有效尺寸
+          if (entry.contentRect.height > 0) listHeight.value = entry.contentRect.height;
+        })
+      })
+      listResizeObserver!.observe(list);
+    }
+    if (list === null || listHeight.value > 0) return;
+    _measureList(list).then((rect: DOMRect) => {
+      // 异步测量只负责补齐初始高度，不覆盖监听器已经取得的更新值
+      if (observedList === list && listHeight.value <= 0 && rect.height > 0) {
+        listHeight.value = rect.height;
+      }
+    })
+  }
+  // 列表节点可能晚于挂载就绪，切换 list-is 时也需要重新绑定
+  watch(zpxList, (_: UniElement | null) => {
+    _syncListHeight();
+  })
+  watch(showEmpty, (visible: boolean) => {
+    if (visible && listHeight.value <= 0) _syncListHeight();
+  })
+  // #endif
   // 只在布局初始化和手势开始时测量，拖动过程中只更新位移与透明度
   const _measureF2 = () => {
     const root = zPagingX.value;
@@ -1630,10 +1671,9 @@ by ZXLee
 
   onMounted(() => {
     pageNo.value = props.defaultPageNo;
-    // layoutOnly或refresherOnly为true时跳过自动加载
-    if (!props.layoutOnly && !props.refresherOnly && props.auto) {
-      reload();
-    }
+    // #ifdef VUE3-VAPOR || WEB
+    listMounted = true;
+    // #endif
     if (props.layoutOnly || props.refresherOnly) {
       endRefresh();
     }
@@ -1648,8 +1688,11 @@ by ZXLee
       });
     }
     // #endif
-    // 更新缓存的refresher高度
+    // 先注册布局测量。Android 蒸汽模式下，query 内弹出 showLoading 后注册的 nextTick 可能不执行
     nextTick(() => {
+      // #ifdef VUE3-VAPOR || WEB
+      _syncListHeight();
+      // #endif
       if (showCustomRefresher.value) {
         const refresherEle = zpxListRefresher.value;
         if (refresherEle !== null) {
@@ -1659,7 +1702,6 @@ by ZXLee
         }
       }
 
-
       const zPagingXEle = zPagingX.value;
       if (canShowF2.value) {
         _measureF2();
@@ -1668,32 +1710,16 @@ by ZXLee
           contentWidth.value = rect.width;
         })
       }
-
-      // #ifdef VUE3-VAPOR || WEB
-      // 监听列表尺寸变化，保证空数据图容器高度始终与列表可视高度一致
-      const listEle = _getListElement();
-      if (listEle !== null) {
-        _measureList(listEle).then((rect : DOMRect) => {
-          listHeight.value = rect.height;
-        })
-        listResizeObserver = new UniResizeObserver((entries : Array<UniResizeObserverEntry>) => {
-          entries.forEach((entry : UniResizeObserverEntry) => {
-            listHeight.value = entry.contentRect.height;
-          })
-        })
-        listResizeObserver!.observe(listEle);
-      }
-      // #endif
     })
-
+    if (!props.layoutOnly && !props.refresherOnly && props.auto) {
+      reload();
+    }
   })
 
   onBeforeUnmount(() => {
     // #ifdef VUE3-VAPOR || WEB
-    if (listResizeObserver !== null) {
-      listResizeObserver!.disconnect();
-      listResizeObserver = null;
-    }
+    listMounted = false;
+    _disconnectListObserver();
     // #endif
     // #ifdef APP
     if (keyboardListenerId != -1) {
