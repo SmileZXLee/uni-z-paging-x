@@ -173,12 +173,16 @@ setZPXConfig({
 
 > 建议在pages.json中将页面`navigationStyle`设置为`custom`并使用自定义导航栏，避免二楼被系统导航栏盖住。二楼内容通过`slot="f2"`传入，其容器高度与z-paging-x一致。
 
+开启后，先显示普通刷新头，继续下拉时二楼内容随距离渐显、放大。达到二楼阈值后松手，从当前位置展开二楼，不触发刷新查询。松手前往回拖动可退回普通刷新或取消下拉。
+
+建议将二楼阈值设得比普通刷新阈值大，留出普通刷新的操作区间。可通过`refresher-background`设置预览底色。二楼插槽会在拖动期间挂载，如需在进入后加载数据，请在`@refresherF2Change`收到`go`时处理。完整示例见`pages/f2-demo/f2-demo.uvue`。
+
 | 参数                  | 说明                                                         | 类型    | 默认值 | 可选值 |
 | :-------------------- | :----------------------------------------------------------- | :------ | :----- | :----- |
 | refresher-f2-enabled  | 是否开启下拉进入二楼功能                                     | Boolean | false  | true   |
-| refresher-f2-threshold | 下拉进入二楼阈值，单位为px                                   | Number  | 100    | -      |
-| refresher-f2-duration | 下拉进入二楼动画时间，单位为毫秒                             | Number  | 200    | -      |
-| show-refresher-f2     | 下拉进入二楼状态松手后是否弹出二楼(`slot="f2"`)，设置为false时仅触发`@refresherF2Change`，由使用者自行处理 | Boolean | true   | false  |
+| refresher-f2-threshold | 下拉进入二楼阈值，单位为px，实际值不小于普通刷新阈值          | Number  | 100    | -      |
+| refresher-f2-duration | 展开和关闭二楼的动画时间，单位为毫秒，设为0可关闭动画          | Number  | 200    | -      |
+| show-refresher-f2     | 是否预览并展开二楼(`slot="f2"`)，设置为false时保留松手提示，松手后仅触发`@refresherF2Change`，由使用者自行处理 | Boolean | true   | false  |
 
 #### 底部加载更多配置
 
@@ -280,6 +284,6 @@ setZPXConfig({
 | loading   | 自定义页面reload时的加载view                                 |
 | chatLoading | 【聊天记录模式】自定义顶部加载更多(历史消息)view。<br/>slot-scope="{ loadingMoreStatus(default:默认状态；loading:加载中；no-more:没有更多数据；fail:加载失败) }" |
 | chatNoMore | 【聊天记录模式】自定义没有更多历史消息时顶部展示的view，不设置则不展示 |
-| refresherF2 | 自定义松手进入二楼状态下的下拉刷新view，不设置则显示内置下拉刷新view及`refresher-go-f2-text` |
-| f2        | 二楼view，开启`refresher-f2-enabled`后下拉至阈值松手弹出，容器高度与z-paging-x一致，建议内容设置flex:1铺满 |
+| refresherF2 | 自定义松手进入二楼的提示，与普通刷新头交叉淡入淡出，建议两者等高。未设置时沿用`refresher`插槽或内置提示`refresher-go-f2-text` |
+| f2        | 二楼内容，拖动预览与松手展开共用同一实例。容器高度与z-paging-x一致，建议内容设置flex:1铺满 |
 

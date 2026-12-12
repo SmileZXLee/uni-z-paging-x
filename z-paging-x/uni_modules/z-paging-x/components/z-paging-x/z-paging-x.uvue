@@ -14,16 +14,22 @@ by ZXLee
 <!-- 反馈QQ群：371624008 -->
 
 <template name="z-paging-x">
-  <view ref="zPagingX" :class="{ 'zpx-content':true }" :style="[pagingStyle]">
+  <view ref="zPagingX" :class="{ 'zpx-content': true, 'zpx-f2-clip': canShowF2 }" :style="[pagingStyle]">
     <!-- 顶部固定的slot -->
     <slot name="top" />
+    <!-- 拖动时二楼盖住顶部插槽，刷新头仍在二楼上方。松手后同一个二楼节点展开到整个组件。 -->
+    <view v-if="showF2" class="zpx-f2-viewport" :style="[f2ViewportStyle]">
+      <view class="zpx-f2-content" :style="[f2Style]">
+        <slot name="f2" />
+      </view>
+    </view>
     <!-- 因使用component :is的时候设置的list-view在web端无法正常渲染，且不支持微信小程序，因此目前只能先写死list-view和scroll-view节点，通过v-if切换 -->
     <!-- 聊天记录模式下列表通过transform倒置(chatRecordRotateStyle)，此时数组第0项显示在底部，滚动到物理底部(视觉顶部)加载更多历史消息 -->
-    <list-view v-if="listIs === 'list-view'" ref="zpxList" class="zpx-list-view zpx-flex1" :style="[chatRecordRotateStyle]"
+    <list-view v-if="listIs === 'list-view'" ref="zpxList" class="zpx-list-view zpx-flex1" :style="[chatRecordRotateStyle, f2ListStyle]"
     <!-- #ifdef APP -->
     :associative-container="associativeContainer"
     <!-- #endif -->
-    :id="listId" :refresher-enabled="finalRefresherEnabled" :refresher-threshold="finalRefresherThreshold" :refresher-max-drag-distance="finalRefresherMaxDragDistance" :refresher-triggered="refresherTriggered" :refresher-default-style="useCustomRefresher ? 'none' : 'black'" :custom-nested-scroll="customNestedScroll" :refresher-background="refresherBackground"
+    :id="listId" :refresher-enabled="finalRefresherEnabled" :refresher-threshold="finalRefresherThreshold" :refresher-max-drag-distance="finalRefresherMaxDragDistance" :refresher-triggered="refresherTriggered" :refresher-default-style="useCustomRefresher ? 'none' : 'black'" :custom-nested-scroll="customNestedScroll" :refresher-background="showF2 ? 'transparent' : refresherBackground"
     :bounces="rebound" :scroll-top="scrollTop" :show-scrollbar="showScrollbar" :scroll-with-animation="finalScrollWithAnimation"
     @refresherpulling="_onRefresherpulling" @refresherrefresh="_onRefresherrefresh" @refresherrestore="_onRefresherrestore" @refresherabort="_onRefresherabort" @scrolltolower="_onScrolltolower" @scrolltoupper="_onScrolltoupper" @scroll="_onScroll"
     @startnestedscroll="_onStartNestedScroll" @nestedprescroll="_onNestedPreScroll" @touchstart="_onListTouchstart">
@@ -73,10 +79,15 @@ by ZXLee
       <list-item v-if="showCustomRefresher" slot="refresher">
       <!-- #endif -->
         <view ref="zpxListRefresher" class="zpx-list-refresher" :style="{ width: contentWidth + 'px' }">
-          <!-- 松手进入二楼状态且设置了slot=refresherF2时展示该slot -->
-          <slot v-if="$slots['refresherF2'] && isRefresherGoF2" name="refresherF2" />
-          <slot v-else-if="$slots['refresher']" :refresherStatus="refresherStatus" name="refresher" />
-          <z-paging-refresher v-else ref="commonRefresher" :default-text="refresherDefaultText" :pulling-text="refresherPullingText" :refreshing-text="refresherRefreshingText" :complete-text="refresherCompleteText" :go-f2-text="refresherGoF2Text" :status="refresherStatus" :show-update-time="showRefresherUpdateTime" :update-time-key="refresherUpdateTimeKey" :time-text-timestamp="refresherTimeTextTimestamp" :theme-style="finalRefresherThemeStyle" :default-img="refresherDefaultImg" :pulling-img="refresherPullingImg" :refreshing-img="refresherRefreshingImg" :complete-img="refresherCompleteImg" :refreshing-animated="refresherRefreshingAnimated" :img-style="refresherImgStyle" :title-style="refresherTitleStyle" :update-time-style="refresherUpdateTimeStyle"/>
+          <!-- 普通刷新头始终参与测量，二楼提示叠放在同一位置，不改变原生刷新阈值 -->
+          <view class="zpx-refresher-face" :style="{ opacity: showF2Hint ? 0 : 1 }">
+            <view v-if="canShowF2 && !$slots['refresher']" class="zpx-f2-hint" :style="{ backgroundColor: refresherBackground, opacity: 0.8 }" />
+            <slot v-if="$slots['refresher']" :refresherStatus="refresherStatus" name="refresher" />
+            <z-paging-refresher v-else ref="commonRefresher" :default-text="refresherDefaultText" :pulling-text="refresherPullingText" :refreshing-text="refresherRefreshingText" :complete-text="refresherCompleteText" :go-f2-text="refresherGoF2Text" :status="refresherStatus" :show-update-time="showRefresherUpdateTime" :update-time-key="refresherUpdateTimeKey" :time-text-timestamp="refresherTimeTextTimestamp" :theme-style="finalRefresherThemeStyle" :default-img="refresherDefaultImg" :pulling-img="refresherPullingImg" :refreshing-img="refresherRefreshingImg" :complete-img="refresherCompleteImg" :refreshing-animated="refresherRefreshingAnimated" :img-style="refresherImgStyle" :title-style="refresherTitleStyle" :update-time-style="refresherUpdateTimeStyle"/>
+          </view>
+          <view v-if="refresherF2Enabled && $slots['refresherF2']" class="zpx-refresher-face zpx-f2-hint" :style="{ opacity: showF2Hint ? 1 : 0 }">
+            <slot name="refresherF2" />
+          </view>
         </view>
       <!-- #ifdef WEB -->
       </component>
@@ -85,11 +96,11 @@ by ZXLee
       </list-item>
       <!-- #endif -->
     </list-view>
-    <scroll-view v-else ref="zpxList" class="zpx-list-view zpx-flex1" :style="[chatRecordRotateStyle]"
+    <scroll-view v-else ref="zpxList" class="zpx-list-view zpx-flex1" :style="[chatRecordRotateStyle, f2ListStyle]"
     <!-- #ifdef APP -->
     :associative-container="associativeContainer"
     <!-- #endif -->
-    :id="listId" :refresher-enabled="finalRefresherEnabled" :refresher-threshold="finalRefresherThreshold" :refresher-max-drag-distance="finalRefresherMaxDragDistance" :refresher-triggered="refresherTriggered" :refresher-default-style="useCustomRefresher ? 'none' : 'black'" :refresher-background="refresherBackground"
+    :id="listId" :refresher-enabled="finalRefresherEnabled" :refresher-threshold="finalRefresherThreshold" :refresher-max-drag-distance="finalRefresherMaxDragDistance" :refresher-triggered="refresherTriggered" :refresher-default-style="useCustomRefresher ? 'none' : 'black'" :refresher-background="showF2 ? 'transparent' : refresherBackground"
     <!-- #ifndef VUE3-VAPOR -->
     :custom-nested-scroll="customNestedScroll"
     <!-- #endif -->
@@ -133,10 +144,15 @@ by ZXLee
       <view v-if="showCustomRefresher" slot="refresher">
       <!-- #endif -->
         <view ref="zpxListRefresher" class="zpx-list-refresher" :style="{ width: contentWidth + 'px' }">
-          <!-- 松手进入二楼状态且设置了slot=refresherF2时展示该slot -->
-          <slot v-if="$slots['refresherF2'] && isRefresherGoF2" name="refresherF2" />
-          <slot v-else-if="$slots['refresher']" :refresherStatus="refresherStatus" name="refresher" />
-          <z-paging-refresher v-else ref="commonRefresher" :default-text="refresherDefaultText" :pulling-text="refresherPullingText" :refreshing-text="refresherRefreshingText" :complete-text="refresherCompleteText" :go-f2-text="refresherGoF2Text" :status="refresherStatus" :show-update-time="showRefresherUpdateTime" :update-time-key="refresherUpdateTimeKey" :time-text-timestamp="refresherTimeTextTimestamp" :theme-style="finalRefresherThemeStyle" :default-img="refresherDefaultImg" :pulling-img="refresherPullingImg" :refreshing-img="refresherRefreshingImg" :complete-img="refresherCompleteImg" :refreshing-animated="refresherRefreshingAnimated" :img-style="refresherImgStyle" :title-style="refresherTitleStyle" :update-time-style="refresherUpdateTimeStyle"/>
+          <!-- 普通刷新头始终参与测量，二楼提示叠放在同一位置，不改变原生刷新阈值 -->
+          <view class="zpx-refresher-face" :style="{ opacity: showF2Hint ? 0 : 1 }">
+            <view v-if="canShowF2 && !$slots['refresher']" class="zpx-f2-hint" :style="{ backgroundColor: refresherBackground, opacity: 0.8 }" />
+            <slot v-if="$slots['refresher']" :refresherStatus="refresherStatus" name="refresher" />
+            <z-paging-refresher v-else ref="commonRefresher" :default-text="refresherDefaultText" :pulling-text="refresherPullingText" :refreshing-text="refresherRefreshingText" :complete-text="refresherCompleteText" :go-f2-text="refresherGoF2Text" :status="refresherStatus" :show-update-time="showRefresherUpdateTime" :update-time-key="refresherUpdateTimeKey" :time-text-timestamp="refresherTimeTextTimestamp" :theme-style="finalRefresherThemeStyle" :default-img="refresherDefaultImg" :pulling-img="refresherPullingImg" :refreshing-img="refresherRefreshingImg" :complete-img="refresherCompleteImg" :refreshing-animated="refresherRefreshingAnimated" :img-style="refresherImgStyle" :title-style="refresherTitleStyle" :update-time-style="refresherUpdateTimeStyle"/>
+          </view>
+          <view v-if="refresherF2Enabled && $slots['refresherF2']" class="zpx-refresher-face zpx-f2-hint" :style="{ opacity: showF2Hint ? 1 : 0 }">
+            <slot name="refresherF2" />
+          </view>
         </view>
       <!-- #ifdef WEB -->
       </component>
@@ -157,10 +173,6 @@ by ZXLee
     <view v-if="showBackToTopClass" :class="backToTopClass" :style="[backToTopStyle]" @click.stop="_onBackToTopClick">
       <slot v-if="$slots['backToTop']" name="backToTop" />
       <image v-else class="zpx-back-to-top-img" :src="backToTopImg.length > 0 ? backToTopImg : base64BackToTopImg" />
-    </view>
-    <!-- 二楼，覆盖在z-paging-x上方，通过translateY从顶部滑入/滑出 -->
-    <view v-if="showF2 && showRefresherF2" class="zpx-f2-content" :style="[f2Style]">
-      <slot name="f2" />
     </view>
   </view>
 </template>
@@ -305,7 +317,7 @@ by ZXLee
       default: gc<number>('refresher-f2-threshold', 100)
     },
     /**
-     * @description 下拉进入二楼动画时间，单位为毫秒
+     * @description 展开和关闭二楼的动画时间，单位为毫秒
      * @default 200
      */
     refresherF2Duration: {
@@ -313,7 +325,7 @@ by ZXLee
       default: gc<number>('refresher-f2-duration', 200)
     },
     /**
-     * @description 下拉进入二楼状态松手后是否弹出二楼(slot=f2)，设置为false时仅触发@refresherF2Change事件，由使用者自行处理
+     * @description 是否预览并展开二楼(slot=f2)，设置为false时仅触发@refresherF2Change事件，由使用者自行处理
      * @default true
      */
     showRefresherF2: {
@@ -849,14 +861,12 @@ by ZXLee
   const keyboardHeight = ref(0)
   // 底部安全区域高度
   const safeAreaBottom = ref(0)
-  // 二楼是否展示中
-  const showF2 = ref(false)
-  // 二楼的transform，通过translateY动画从顶部滑入/滑出
-  const f2Transform = ref('translateY(0px)')
-  // z-paging-x根节点高度，二楼高度与之一致
+  // idle 时由手势控制露出距离；ready 用于主动调用 goF2 时的首帧
+  const f2Phase = ref('idle')
+  const f2Distance = ref(0)
   const contentHeight = ref(0)
-  // 二楼关闭动画结束后隐藏的定时器
-  let f2CloseTimer: number = -1
+  const listTop = ref(0)
+  let f2Timer: number = -1
   // #ifdef APP
   // 键盘高度变化监听id，-1代表未监听
   let keyboardListenerId: number = -1
@@ -886,24 +896,82 @@ by ZXLee
     }
     return props.refresherThreshold > 0 ? props.refresherThreshold : refresherNodeHeight.value > 0 ? refresherNodeHeight.value : 40;
   })
-  // 下拉最大拖拽距离：list-view默认为下拉刷新控件高度的2.5倍，开启下拉进入二楼时需保证能拖拽超过进入二楼阈值
+  const f2Threshold = computed((): number => {
+    return Math.max(finalRefresherThreshold.value, props.refresherF2Threshold);
+  })
+  // 保证普通刷新和进入二楼两个阈值都在可拖拽范围内
   const finalRefresherMaxDragDistance = computed((): number => {
     const defaultDistance = finalRefresherThreshold.value * 2.5;
     if (!props.refresherF2Enabled) {
       return defaultDistance;
     }
-    return Math.max(defaultDistance, props.refresherF2Threshold + 60);
+    return Math.max(defaultDistance, f2Threshold.value + 60);
   })
-  // 是否处于松手进入二楼状态
-  const isRefresherGoF2 = computed((): boolean => {
-    return refresherStatus.value === Enum.Refresher.GoF2;
+  const canShowF2 = computed((): boolean => {
+    return props.refresherF2Enabled && props.showRefresherF2 && slots['f2'] != null;
   })
-  // 二楼样式
-  const f2Style = computed((): UTSJSONObject => {
+  const showF2 = computed((): boolean => {
+    return canShowF2.value && (f2Distance.value > 0 || f2Phase.value !== 'idle');
+  })
+  const showF2Hint = computed((): boolean => {
+    return slots['refresherF2'] != null && refresherStatus.value === Enum.Refresher.GoF2;
+  })
+  const f2Duration = computed((): number => {
+    if (f2Phase.value === 'open' || f2Phase.value === 'closing') {
+      return Math.max(0, props.refresherF2Duration);
+    }
+    return f2Phase.value === 'restore' || refresherTriggered.value ? props.refresherCompleteDuration : 0;
+  })
+  // 视口向上移出未露出的部分，内容反向平移，让二楼顶部在下拉过程中保持锚定
+  const f2Offset = computed((): number => {
+    if (f2Phase.value === 'open') return 0;
+    if (f2Distance.value <= 0) return contentHeight.value;
+    return Math.max(0, contentHeight.value - listTop.value - f2Distance.value);
+  })
+  const f2Progress = computed((): number => {
+    // 先露出刷新头，继续下拉再逐渐显出二楼，反向拖动沿用同一条曲线
+    const start = finalRefresherThreshold.value * 0.25;
+    return Math.min(1, Math.max(0, f2Distance.value - start) / Math.max(1, f2Threshold.value - start));
+  })
+  // 前 35% 的进度只淡出一楼导航，之后再显现二楼内容，防止标题重叠
+  const f2FadeStart = 0.35;
+  const f2ViewportStyle = computed((): UTSJSONObject => {
+    const inFront = f2Phase.value === 'open' || f2Phase.value === 'closing';
     return {
-      transform: f2Transform.value,
-      height: `${contentHeight.value}px`,
-      transitionDuration: `${props.refresherF2Duration}ms`
+      zIndex: inFront ? 1000 : 1,
+      pointerEvents: inFront ? 'auto' : 'none',
+      backgroundColor: props.refresherBackground,
+      transform: `translateY(-${f2Offset.value}px)`,
+      opacity: f2Phase.value === 'open' ? 1 : Math.min(1, f2Progress.value / f2FadeStart),
+      transitionDuration: `${f2Duration.value}ms`
+    };
+  })
+  const f2Style = computed((): UTSJSONObject => {
+    // 关闭时整层上移；预览时只缩放二楼内容，刷新提示保持原尺寸
+    const preview = f2Phase.value === 'idle' || f2Phase.value === 'restore';
+    const offset = preview ? f2Offset.value : 0;
+    const scale = preview ? Math.min(1, 0.56 + 0.12 * f2Distance.value / Math.max(1, f2Threshold.value)) : 1;
+    return {
+      transform: `translateY(${offset}px) scale(${scale})`,
+      opacity: preview ? Math.max(0, (f2Progress.value - f2FadeStart) / (1 - f2FadeStart)) : 1,
+      transitionDuration: `${f2Duration.value}ms`
+    };
+  })
+  const f2ListStyle = computed((): UTSJSONObject => {
+    if (!canShowF2.value || props.useChatRecordMode) return {};
+    // 展开比原生回弹快时，列表少移动尚未收回的距离，避免二楼下沿与首行之间露白
+    let offset = 0;
+    if (f2Phase.value === 'open') {
+      const ratio = Math.min(1, f2Duration.value / Math.max(1, props.refresherCompleteDuration));
+      // 取回弹加速段的保守估计，让首行始终衔接在二楼下沿或被其覆盖
+      offset = Math.max(0, contentHeight.value - listTop.value - f2Distance.value * (1 - ratio * ratio));
+    }
+    return {
+      zIndex: 2,
+      transform: `translateY(${offset}px)`,
+      transitionProperty: 'transform',
+      transitionTimingFunction: 'ease',
+      transitionDuration: `${f2Duration.value}ms`
     };
   })
   const showEmpty = computed((): boolean => {
@@ -1096,7 +1164,7 @@ by ZXLee
     pageNo.value = props.defaultPageNo;
     forceHideLoadMore.value = true;
     customNoMore.value = -1;
-    if (props.showRefresherWhenReload) {
+    if (props.showRefresherWhenReload && f2Phase.value !== 'open' && f2Phase.value !== 'ready') {
       nextTick(() => {
         refresherTriggered.value = true;
       })
@@ -1243,8 +1311,42 @@ by ZXLee
       }, 100)
     })
   }
+  // 列表测量和尺寸监听需要实际元素，部分 Web 渲染模式返回的是组件实例
+  const _getListElement = (): UniElement | null => {
+    const list = zpxList.value;
+    // #ifdef WEB
+    if (list !== null && typeof list.getBoundingClientRectAsync !== 'function') {
+      return zPagingX.value?.querySelector('.zpx-list-view') as UniElement | null;
+    }
+    // #endif
+    return list;
+  }
+  const _measureList = (list: UniElement): Promise<DOMRect> => {
+    // #ifdef WEB
+    if (typeof list.getBoundingClientRectAsync !== 'function') {
+      return Promise.resolve(list.getBoundingClientRect());
+    }
+    // #endif
+    return list.getBoundingClientRectAsync()!;
+  }
+  // 只在布局初始化和手势开始时测量，拖动过程中只更新位移与透明度
+  const _measureF2 = () => {
+    const root = zPagingX.value;
+    const list = _getListElement();
+    if (!canShowF2.value || root === null || list === null) return;
+    root.getBoundingClientRectAsync()!.then((rect: DOMRect) => {
+      contentHeight.value = rect.height;
+      contentWidth.value = rect.width;
+      _measureList(list).then((listRect: DOMRect) => {
+        if (f2Phase.value === 'idle' || f2Phase.value === 'ready') {
+          listTop.value = Math.max(0, listRect.top - rect.top);
+        }
+      })
+    })
+  }
   // 聊天记录模式：用户触摸列表时自动隐藏键盘
   const _onListTouchstart = (_: UniTouchEvent) => {
+    if (canShowF2.value && oldScrollTop.value <= 0 && f2Phase.value === 'idle') _measureF2();
     if (props.useChatRecordMode && props.autoHideKeyboardWhenChat && keyboardHeight.value > 0) {
       uni.hideKeyboard();
       emit('hidedKeyboard');
@@ -1331,63 +1433,91 @@ by ZXLee
       emit('nestedprescroll', event, zpxList.value!);
     }
   }
+  const _clearF2Timer = () => {
+    if (f2Timer != -1) {
+      clearTimeout(f2Timer);
+      f2Timer = -1;
+    }
+  }
+  const _resetF2 = () => {
+    _clearF2Timer();
+    f2Phase.value = 'idle';
+    f2Distance.value = 0;
+  }
+  // 动画结束后才卸载插槽，避免回弹过程中闪白
+  const _hideF2 = (phase: string) => {
+    _clearF2Timer();
+    f2Distance.value = 0;
+    f2Phase.value = phase;
+    if (f2Duration.value <= 0) {
+      _resetF2();
+      return;
+    }
+    f2Timer = setTimeout(() => {
+      f2Timer = -1;
+      f2Phase.value = 'idle';
+    }, f2Duration.value)
+  }
+  const _restoreF2Preview = () => {
+    if (f2Phase.value === 'idle' && f2Distance.value > 0) {
+      _hideF2('restore');
+    }
+  }
+  watch(canShowF2, (enabled: boolean) => {
+    if (enabled) {
+      nextTick(() => { _measureF2(); })
+    } else {
+      _resetF2();
+    }
+  })
+  watch(refresherTriggered, (triggered: boolean) => {
+    if (!triggered) _restoreF2Preview();
+  })
+
   // 下拉刷新控件被下拉事件
   const _onRefresherpulling = (e: RefresherEvent) => {
     if (!finalRefresherEnabled.value) return;
     const dy = e.detail.dy;
     emit('refresherpulling', dy);
-    // 只要不是已经处于刷新中或完成状态，就根据下拉距离更新状态
-    if (refresherStatus.value !== Enum.Refresher.Loading && refresherStatus.value !== Enum.Refresher.Complete) {
-      if (dy < finalRefresherThreshold.value) {
-        refresherStatus.value = Enum.Refresher.Default;
-      } else if (props.refresherF2Enabled && dy >= props.refresherF2Threshold) {
-        // 开启了下拉进入二楼且下拉距离超过进入二楼阈值，则为松手进入二楼状态
-        refresherStatus.value = Enum.Refresher.GoF2;
+    if (refresherStatus.value === Enum.Refresher.Loading || refresherStatus.value === Enum.Refresher.Complete) return;
+    if (f2Phase.value === 'restore') _resetF2();
+    if (f2Phase.value !== 'idle') return;
+    if (canShowF2.value && !refresherTriggered.value) {
+      f2Distance.value = Math.max(0, dy);
+    }
+    if (dy < finalRefresherThreshold.value) {
+      refresherStatus.value = Enum.Refresher.Default;
+    } else if (props.refresherF2Enabled && dy >= f2Threshold.value) {
+      refresherStatus.value = Enum.Refresher.GoF2;
+    } else {
+      refresherStatus.value = Enum.Refresher.ReleaseToRefresh;
+    }
+  }
+  // 主动调用时先渲染屏幕外的初始帧；手势进入时直接从当前露出位置展开
+  const goF2 = () => {
+    if (!props.refresherF2Enabled || f2Phase.value === 'open' || f2Phase.value === 'ready') return;
+    if (canShowF2.value) {
+      _clearF2Timer();
+      if (f2Phase.value === 'idle' && f2Distance.value === 0 && props.refresherF2Duration > 0) {
+        f2Phase.value = 'ready';
+        _measureF2();
+        nextTick(() => {
+          if (f2Phase.value !== 'ready') return;
+          f2Timer = setTimeout(() => {
+            f2Timer = -1;
+            f2Phase.value = 'open';
+          }, 16)
+        })
       } else {
-        refresherStatus.value = Enum.Refresher.ReleaseToRefresh;
+        f2Phase.value = 'open';
       }
     }
-  }
-  // 处理进入二楼
-  const _handleGoF2 = () => {
-    if (showF2.value || !props.refresherF2Enabled) return;
     emit('refresherF2Change', 'go');
-    if (!props.showRefresherF2) return;
-    if (f2CloseTimer != -1) {
-      clearTimeout(f2CloseTimer);
-      f2CloseTimer = -1;
-    }
-    const zPagingXEle = zPagingX.value;
-    if (zPagingXEle === null) return;
-    // 二楼高度与z-paging-x根节点一致，先移出到顶部外，渲染后再滑入
-    zPagingXEle.getBoundingClientRectAsync()!.then((rect : DOMRect) => {
-      contentHeight.value = rect.height;
-      f2Transform.value = `translateY(-${rect.height}px)`;
-      showF2.value = true;
-      setTimeout(() => {
-        f2Transform.value = 'translateY(0px)';
-      }, 100)
-    })
   }
-  // 处理退出二楼
-  const _handleCloseF2 = () => {
-    if (!showF2.value || !props.refresherF2Enabled) return;
-    emit('refresherF2Change', 'close');
-    if (!props.showRefresherF2) return;
-    f2Transform.value = `translateY(-${contentHeight.value}px)`;
-    // 滑出动画结束后再隐藏
-    f2CloseTimer = setTimeout(() => {
-      showF2.value = false;
-      f2CloseTimer = -1;
-    }, props.refresherF2Duration)
-  }
-  // 进入二楼
-  const goF2 = () => {
-    _handleGoF2();
-  }
-  // 关闭二楼
   const closeF2 = () => {
-    _handleCloseF2();
+    if (f2Phase.value !== 'open' && f2Phase.value !== 'ready') return;
+    _hideF2('closing');
+    emit('refresherF2Change', 'close');
   }
   // 处理用户下拉刷新
   const _handleRefresh = () => {
@@ -1406,16 +1536,26 @@ by ZXLee
   // 下拉刷新被触发事件
   const _onRefresherrefresh = (e: RefresherEvent) => {
     if (!finalRefresherEnabled.value) return;
-    // 松手进入二楼状态下松手：进入二楼并结束下拉刷新，不触发刷新
-    if (refresherStatus.value === Enum.Refresher.GoF2) {
-      _handleGoF2();
-      // 需先置为true再置为false，list-view的refresher才会收回
+    if (f2Phase.value === 'open' || f2Phase.value === 'ready') return;
+    let enterF2 = refresherStatus.value === Enum.Refresher.GoF2;
+    // #ifdef WEB
+    // Web 松手时会先补发一次普通阈值的 pulling；原生端则可能只在 pulling 中提供实际距离
+    enterF2 = e.detail.dy >= f2Threshold.value;
+    // #endif
+    if (props.refresherF2Enabled && !refresherTriggered.value && enterF2) {
+      // #ifdef WEB
+      if (canShowF2.value) f2Distance.value = e.detail.dy;
+      // #endif
+      goF2();
+      // 只收回原生刷新头，不结束列表中可能仍在进行的分页请求
       refresherTriggered.value = true;
       nextTick(() => {
-        endRefresh();
+        refresherTriggered.value = false;
+        refresherStatus.value = Enum.Refresher.Default;
       })
       return;
     }
+    if (f2Distance.value > 0) f2Distance.value = finalRefresherThreshold.value;
     _handleRefresh();
     emit('refresherrefresh', e);
     emit('onRefresh');
@@ -1424,6 +1564,7 @@ by ZXLee
   // 下拉刷新被复位事件
   const _onRefresherrestore = (e: RefresherEvent) => {
     emit('refresherrestore', e);
+    _restoreF2Preview();
     // 刷新完成状态由回弹定时器复位，同时解除加载锁定
     if (refresherStatus.value !== Enum.Refresher.Complete) {
       _cleanRefresherEndAnimateTimer();
@@ -1433,6 +1574,10 @@ by ZXLee
   // 下拉刷新被中止事件
   const _onRefresherabort = (e: RefresherEvent) => {
     emit('refresherabort', e);
+    _restoreF2Preview();
+    if (refresherStatus.value === Enum.Refresher.GoF2 || refresherStatus.value === Enum.Refresher.ReleaseToRefresh) {
+      refresherStatus.value = Enum.Refresher.Default;
+    }
   }
   // 处理加载更多数据
   const _handleLoadMore = () => {
@@ -1516,7 +1661,9 @@ by ZXLee
 
 
       const zPagingXEle = zPagingX.value;
-      if (zPagingXEle !== null) {
+      if (canShowF2.value) {
+        _measureF2();
+      } else if (zPagingXEle !== null) {
         zPagingXEle.getBoundingClientRectAsync()!.then((rect : DOMRect) => {
           contentWidth.value = rect.width;
         })
@@ -1524,9 +1671,9 @@ by ZXLee
 
       // #ifdef VUE3-VAPOR || WEB
       // 监听列表尺寸变化，保证空数据图容器高度始终与列表可视高度一致
-      const listEle = zpxList.value;
+      const listEle = _getListElement();
       if (listEle !== null) {
-        listEle.getBoundingClientRectAsync()!.then((rect : DOMRect) => {
+        _measureList(listEle).then((rect : DOMRect) => {
           listHeight.value = rect.height;
         })
         listResizeObserver = new UniResizeObserver((entries : Array<UniResizeObserverEntry>) => {
@@ -1554,10 +1701,7 @@ by ZXLee
       keyboardListenerId = -1;
     }
     // #endif
-    if (f2CloseTimer != -1) {
-      clearTimeout(f2CloseTimer);
-      f2CloseTimer = -1;
-    }
+    _resetF2();
   })
 
   defineExpose({

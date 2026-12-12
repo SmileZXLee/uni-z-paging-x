@@ -5,10 +5,13 @@
     <view class="custom-f2-main">
       <view class="custom-f2-navbar" :style="{ paddingTop: statusBarHeight + 'px' }">
         <view class="custom-f2-navbar-content">
-          <text class="custom-f2-navbar-title">我的小程序</text>
+          <view class="custom-f2-back" @click="onCloseF2Click">
+            <view class="custom-f2-chevron" />
+          </view>
+          <text class="custom-f2-navbar-title">二楼</text>
         </view>
       </view>
-      <scroll-view class="custom-f2-list-container">
+      <scroll-view class="custom-f2-list-container" :style="{ opacity: opened ? 1 : 0 }">
         <view class="custom-f2-list">
           <view class="custom-f2-item" v-for="index in 16" :key="index">
             <image class="custom-f2-item-img" src="/static/duola.jpg" mode="aspectFill"></image>
@@ -17,18 +20,26 @@
         </view>
       </scroll-view>
     </view>
-    <view class="custom-f2-bottom" @click="onCloseF2Click">
-      <text class="custom-f2-bottom-text">回到首页</text>
+    <view class="custom-f2-bottom" :style="{ marginBottom: bottomInset + 'px' }" hover-class="custom-f2-pressed" @click="onCloseF2Click">
+      <text class="custom-f2-bottom-text">返回首页</text>
     </view>
   </view>
 </template>
 
 <script setup lang="uts">
+  defineProps({
+    opened: {
+      type: Boolean,
+      default: true
+    }
+  })
+
   const emit = defineEmits<{
     (e: 'closeF2'): void
   }>()
 
   const statusBarHeight = ref(uni.getWindowInfo().statusBarHeight)
+  const bottomInset = uni.getWindowInfo().safeAreaInsets.bottom + 32
 
   const onCloseF2Click = () => {
     emit('closeF2')
@@ -38,7 +49,7 @@
 <style scoped>
   .custom-f2 {
     flex: 1;
-    background-color: #1b1b2a;
+    background-color: #000000;
   }
 
   .custom-f2-main {
@@ -54,12 +65,30 @@
 
   .custom-f2-navbar-title {
     color: white;
-    font-size: 34rpx;
-    font-weight: bold;
+    font-size: 16px;
+  }
+
+  .custom-f2-back {
+    position: absolute;
+    left: 0;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .custom-f2-chevron {
+    width: 10px;
+    height: 10px;
+    border-left: 2px solid white;
+    border-bottom: 2px solid white;
+    transform: rotate(45deg);
   }
 
   .custom-f2-list-container {
     flex: 1;
+    transition-property: opacity;
+    transition-duration: 300ms;
   }
 
   .custom-f2-list {
@@ -87,11 +116,16 @@
   }
 
   .custom-f2-bottom {
-    background-color: #35364f;
-    padding: 40rpx;
+    background-color: #ff201b;
+    height: 44px;
+    margin: 16px 20px 0;
     align-items: center;
-    border-top-left-radius: 30rpx;
-    border-top-right-radius: 30rpx;
+    justify-content: center;
+    border-radius: 22px;
+  }
+
+  .custom-f2-pressed {
+    background-color: #b41a16;
   }
 
   .custom-f2-bottom-text {

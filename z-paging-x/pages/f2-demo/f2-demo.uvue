@@ -3,7 +3,9 @@
 
 <template>
   <!-- refresher-f2-enabled：开启下拉进入二楼 -->
-  <z-paging-x ref="pagingX" v-model="(dataList as ListItem[])" refresher-f2-enabled @query="queryList">
+  <z-paging-x ref="pagingX" v-model="(dataList as ListItem[])" refresher-f2-enabled
+    :refresher-f2-threshold="140" :refresher-f2-duration="300" refresher-background="#341739" :show-scrollbar="false"
+    @refresherF2Change="onF2Change" @query="queryList">
     <!-- 需要固定在顶部不滚动的view放在slot="top"中 -->
     <template #top>
       <view class="f2-navbar" :style="{ paddingTop: statusBarHeight + 'px' }">
@@ -16,15 +18,24 @@
       </view>
       <common-tabs :list="tabList" @change="tabChange" />
     </template>
-    <!-- 自定义松手进入二楼时的下拉刷新view（非必须，可根据具体需求定制） -->
+    <template #refresher="{ refresherStatus }">
+      <view class="f2-refresher">
+        <image class="f2-refresh-icon" src="/static/refresher_loading.gif" mode="aspectFit" />
+        <text class="f2-refresh-text">{{refreshText(refresherStatus as string)}}</text>
+        <view class="f2-edge"><view class="f2-arc" /></view>
+      </view>
+    </template>
+    <!-- 松手提示与普通刷新头等高，拖回阈值以内时恢复普通提示 -->
     <template #refresherF2>
       <view class="refresher-f2-view">
-        <text class="refresher-f2-text">松手可以进入二楼哦 (*╹▽╹*)</text>
+        <text class="refresher-f2-text">松手进入二楼</text>
+        <text class="f2-refresh-text">查看我的小程序</text>
+        <view class="f2-edge"><view class="f2-arc" /></view>
       </view>
     </template>
     <!-- 自定义需要插入二楼的view，二楼容器高度与z-paging-x一致，插入的view建议flex:1铺满 -->
     <template #f2>
-      <custom-f2 @closeF2="onCloseF2" />
+      <custom-f2 :opened="opened" @closeF2="onCloseF2" />
     </template>
     <list-item v-for="(item, index) in dataList" :key="index">
       <view class="list-item">
@@ -44,6 +55,25 @@
   const tabList = ref(['测试1', '测试2', '测试3', '测试4'] as string[])
   const tabIndex = ref(0)
   const dataList = ref<ListItem[]>([])
+  const opened = ref(false)
+
+  const refreshText = (status: string): string => {
+    if (status === 'loading') return '正在刷新...'
+    if (status === 'complete') return '刷新完成'
+    return status === 'default' ? '继续下拉刷新' : '松开立即刷新'
+  }
+
+  const onF2Change = (type: string) => {
+    opened.value = type === 'go'
+  }
+
+  // #ifdef APP
+  onBackPress((): boolean => {
+    if (!opened.value) return false
+    pagingX.value?.closeF2()
+    return true
+  })
+  // #endif
 
   const back = () => {
     uni.navigateBack({})
@@ -103,17 +133,58 @@
     color: #000000;
   }
 
-  .refresher-f2-view {
-    background-color: #007AFF;
-    padding: 20rpx;
-    margin: 0rpx 30rpx;
-    border-radius: 100px;
+  .f2-refresher {
+    height: 72px;
+    flex-direction: row;
     align-items: center;
+    justify-content: center;
+    padding-bottom: 16px;
+  }
+
+  .f2-refresh-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 19px;
+    margin-right: 8px;
+  }
+
+  .f2-refresh-text {
+    font-size: 12px;
+    color: #f3eaf6;
+  }
+
+  .refresher-f2-view {
+    height: 72px;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 16px;
   }
 
   .refresher-f2-text {
-    font-weight: bold;
     color: white;
-    font-size: 26rpx;
+    font-size: 16px;
+    margin-bottom: 4px;
+  }
+
+  /* 裁出白色圆环的下沿，形成刷新区与首行之间的浅弧 */
+  .f2-edge {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 32rpx;
+    overflow: hidden;
+  }
+
+  .f2-arc {
+    position: absolute;
+    width: 1500rpx;
+    height: 1500rpx;
+    border: 150rpx solid #ffffff;
+    border-radius: 750rpx;
+    left: -375rpx;
+    bottom: -36rpx;
+    transform-origin: 50% 100%;
+    transform: scaleY(0.24);
   }
 </style>
