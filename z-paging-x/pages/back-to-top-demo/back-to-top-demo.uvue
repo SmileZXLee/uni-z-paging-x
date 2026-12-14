@@ -1,0 +1,45 @@
+<!-- 点击返回顶部演示 -->
+<template>
+  <z-paging-x ref="pagingX" v-model="(dataList as ListItem[])"
+    :show-back-to-top="true" :back-to-top-threshold="threshold" @query="queryList">
+    <template #top>
+      <view class="back-to-top-tip">
+        <text class="back-to-top-tip-text">上滑超过 {{ threshold }}px 后，点击右下角按钮返回顶部</text>
+      </view>
+    </template>
+    <list-item v-for="(item, index) in dataList" :key="index">
+      <view class="list-item">
+        <text class="list-item-title">{{ item.title }}</text>
+        <text class="list-item-type">{{ item.detail }}</text>
+      </view>
+    </list-item>
+  </z-paging-x>
+</template>
+
+<script setup lang="uts">
+  import { requestList, ListItem } from '../../http/request.uts'
+
+  const pagingX = ref<ZPagingXComponentPublicInstance | null>(null)
+  const dataList = ref<ListItem[]>([])
+  const threshold = 300
+
+  const queryList = (pageNo: number, pageSize: number) => {
+    requestList({ pageNo, pageSize, type: 1 }).then((res: UTSJSONObject) => {
+      pagingX.value?.complete(res['data'] as any[])
+    }).catch(() => {
+      pagingX.value?.completeByError()
+    })
+  }
+</script>
+
+<style>
+  .back-to-top-tip {
+    background-color: #f0f7ff;
+    padding: 24rpx 30rpx;
+  }
+  .back-to-top-tip-text {
+    color: #2165ad;
+    font-size: 26rpx;
+    line-height: 40rpx;
+  }
+</style>

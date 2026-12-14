@@ -29,6 +29,10 @@ export default {
     file: 'show-update-time-demo',
     subTitle: ''
   },{
+    title: '点击返回顶部演示',
+    file: 'back-to-top-demo',
+    subTitle: ''
+  },{
     title: '空数据&加载失败演示',
     file: 'empty-demo',
     subTitle: ''

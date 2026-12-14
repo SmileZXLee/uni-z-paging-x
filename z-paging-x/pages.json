@@ -40,6 +40,13 @@
 			}
 		},
 		{
+			"path" : "pages/back-to-top-demo/back-to-top-demo",
+			"style" : {
+				"navigationBarTitleText" : "点击返回顶部演示",
+				"enablePullDownRefresh" : false
+			}
+		},
+		{
 			"path" : "pages/sticky-swiper-demo/sticky-swiper-demo",
 			"style" : 
 			{
