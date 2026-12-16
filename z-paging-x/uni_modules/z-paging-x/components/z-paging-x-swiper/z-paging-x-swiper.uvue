@@ -4,7 +4,10 @@
     <!-- #ifdef APP -->
     <z-paging-x ref="outer" list-is="scroll-view" :rebound="false" :refresher-only="true"
       :refresher-enabled="refresherEnabled" :refresher-threshold="threshold"
-      <!-- #ifndef VUE3-VAPOR -->
+      <!-- #ifdef APP-IOS && !VUE3-VAPOR -->
+      scroll-view-type="nested"
+      <!-- #endif -->
+      <!-- #ifdef !APP-IOS && !VUE3-VAPOR -->
       :start-nested-scroll="true" :nested-scroll-child="listId(active)" @nestedprescroll="onNestedPreScroll"
       <!-- #endif -->
       @refresh="refreshActive">
@@ -24,7 +27,15 @@
     <!-- #ifndef APP -->
     <view ref="stickyHeader" class="zpx-swiper-header">
     <!-- #endif -->
+      <!-- #ifdef APP-IOS && !VUE3-VAPOR -->
+      <!-- 只让 banner 随外层收起，选项卡和 swiper 一起留在 body 内。 -->
+      <nested-scroll-header>
+      <!-- #endif -->
       <view ref="header"><slot name="header" /></view>
+      <!-- #ifdef APP-IOS && !VUE3-VAPOR -->
+      </nested-scroll-header>
+      <nested-scroll-body>
+      <!-- #endif -->
       <!-- #ifdef APP -->
       <view class="zpx-swiper-content">
       <!-- #endif -->
@@ -42,10 +53,10 @@
           :default-page-size="defaultPageSize" :clean-list-when-reload="false" :show-refresher-when-reload="false"
           <!-- #ifdef APP -->
           :refresher-enabled="false"
-          <!-- #ifndef VUE3-VAPOR -->
+          <!-- #ifdef !APP-IOS && !VUE3-VAPOR -->
           :custom-nested-scroll="true"
           <!-- #endif -->
-          <!-- #ifdef VUE3-VAPOR -->
+          <!-- #ifdef APP-IOS || VUE3-VAPOR -->
           associative-container="nested-scroll-view" :rebound="false"
           <!-- #endif -->
           <!-- #endif -->
@@ -84,6 +95,9 @@
     </swiper>
     <!-- #ifdef APP -->
       </view>
+      <!-- #ifdef APP-IOS && !VUE3-VAPOR -->
+      </nested-scroll-body>
+      <!-- #endif -->
     </z-paging-x>
     <!-- #endif -->
     <!-- #ifdef WEB -->
@@ -135,7 +149,7 @@
 
   // #ifdef APP
   const outer = ref<ZPagingXComponentPublicInstance | null>(null)
-  // #ifndef VUE3-VAPOR
+  // #ifdef !APP-IOS && !VUE3-VAPOR
   const onNestedPreScroll = (event: NestedPreScrollEvent, target: UniElement) => {
     const dy = Math.min(event.deltaY, headerHeight.value - target.scrollTop)
     if (dy <= 0) return

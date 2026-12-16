@@ -152,10 +152,11 @@ setZPXConfig({
 | list-id              | list的id                                                     | String  | ''        | -           |
 | show-scrollbar       | 控制是否出现滚动条                                           | Boolean | true      | false       |
 | rebound              | 控制是否回弹效果                                             | Boolean | true      | false       |
-| custom-nested-scroll | (子元素中使用)子元素是否开启嵌套滚动，将滚动事件与父元素协商处理 | Boolean | false     | true        |
+| scroll-view-type | iOS VDOM 下传给外层 `scroll-view` 的 `type`。使用 `z-paging-x-swiper` 时组件自动设置，无需手动配置。 | String | '' | nested |
+| custom-nested-scroll | Android VDOM 子元素是否开启嵌套滚动协商 | Boolean | false     | true        |
 | associative-container | (子元素中使用，仅App)关联的滚动容器，设置为`nested-scroll-view`后与外层滚动容器开启嵌套模式。蒸汽模式(Vapor)不支持nested-scroll滚动协商，需使用此属性替代`custom-nested-scroll` | String  | ''        | nested-scroll-view |
-| start-nested-scroll  | (仅listIs = scroll-view有效，父元素中使用)是否与子元素开启滚动协商 | Boolean | false     | true        |
-| nested-scroll-child  | (仅listIs = scroll-view有效)嵌套滚动子元素的id属性，不支持ref，scroll-view惯性滚动时会让对应id元素视图进行滚动，子元素滚动时会触发scroll-view的`nestedprescroll`事件，嵌套子元素需要设置`custom-nested-scroll` = true | String  | ''        | -           |
+| start-nested-scroll  | Android VDOM 外层 `scroll-view` 是否与子元素开启滚动协商 | Boolean | false     | true        |
+| nested-scroll-child  | Android VDOM 外层 `scroll-view` 关联的嵌套滚动子元素 id，不支持ref，scroll-view惯性滚动时会让对应id元素视图进行滚动，子元素滚动时会触发scroll-view的`nestedprescroll`事件，嵌套子元素需要设置`custom-nested-scroll` = true | String  | ''        | -           |
 
 #### reload相关配置
 

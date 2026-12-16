@@ -107,6 +107,9 @@ by ZXLee
     <!-- #ifndef VUE3-VAPOR -->
     :custom-nested-scroll="customNestedScroll"
     <!-- #endif -->
+    <!-- #ifdef APP-IOS && !VUE3-VAPOR -->
+    :type="scrollViewType"
+    <!-- #endif -->
     <!-- #ifdef APP && !VUE3-VAPOR -->
     :nested-scroll-child="nestedScrollChild"
     <!-- #endif -->
@@ -231,6 +234,10 @@ by ZXLee
   import { updateRefesrherTime, getTime } from './utils/index.uts'
 
   const props = defineProps({
+    // #ifdef APP-IOS && !VUE3-VAPOR
+    // iOS VDOM 的外层 scroll-view 需要显式开启原生嵌套模式。
+    scrollViewType: { type: String, default: '' },
+    // #endif
     // 由 z-paging-x-swiper 设置，只在该容器内参与分页和滚动协调。
     swiperIndex: {
       type: Number,
