@@ -217,6 +217,9 @@ by ZXLee
    *   }
    * }
    */
+  // #ifdef APP-ANDROID
+  import { setRefresherReboundDuration } from '@/uni_modules/z-paging-x'
+  // #endif
   import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, useSlots, inject } from 'vue'
   import { PagingSwiperList, PagingSwiperContext } from './types/swiper.uts'
   import zPagingRefresher from './components/z-paging-refresher.uvue'
@@ -353,12 +356,18 @@ by ZXLee
       default: gc<number>('refresher-complete-delay', 0)
     },
     /**
-     * @description 自定义下拉刷新结束回弹动画时间，单位为毫秒
-     * @default 300
+     * @description 自定义下拉刷新回弹时长，单位为毫秒。Android 同步设置原生回弹时长。
+     * @default App 250，其他平台 300
      */
     refresherCompleteDuration: {
       type: Number,
+      // #ifdef APP
+      // 与 iOS 原生刷新结束时的收回动画对齐。
+      default: gc<number>('refresher-complete-duration', 250)
+      // #endif
+      // #ifndef APP
       default: gc<number>('refresher-complete-duration', 300)
+      // #endif
     },
     /**
      * @description 下拉刷新区域背景颜色
@@ -922,11 +931,13 @@ by ZXLee
   })
   // 保证普通刷新和进入二楼两个阈值都在可拖拽范围内
   const finalRefresherMaxDragDistance = computed((): number => {
-    const defaultDistance = finalRefresherThreshold.value * 2.5;
-    if (!props.refresherF2Enabled) {
-      return defaultDistance;
-    }
-    return Math.max(defaultDistance, f2Threshold.value + 60);
+    let distance = finalRefresherThreshold.value * 2.5;
+    // #ifdef APP-IOS
+    // iOS 达到上限后会停止跟手，横竖屏都留出整屏距离，由系统处理阻尼。
+    const windowInfo = uni.getWindowInfo();
+    distance = Math.max(distance, Math.max(windowInfo.screenWidth, windowInfo.screenHeight));
+    // #endif
+    return props.refresherF2Enabled ? Math.max(distance, f2Threshold.value + 60) : distance;
   })
   const canShowF2 = computed((): boolean => {
     return props.refresherF2Enabled && props.showRefresherF2 && slots['f2'] != null;
@@ -1106,6 +1117,21 @@ by ZXLee
     return props.layoutOnly;
   })
 
+  // #ifdef APP-ANDROID
+  // 挂载及切换列表类型后，等当前列表的原生视图就绪再同步，拖动过程中无需调用。
+  const _syncReboundDuration = () => {
+    const list = zpxList.value;
+    if (list != null && showCustomRefresher.value) {
+      setRefresherReboundDuration(list, props.refresherCompleteDuration);
+    }
+  }
+  watch((): string => props.listIs, () => {
+    nextTick(_syncReboundDuration);
+  })
+  watch((): number => showCustomRefresher.value ? props.refresherCompleteDuration : -1, () => {
+    nextTick(_syncReboundDuration);
+  })
+  // #endif
   watch(totalData, (newVal: any[]) => {
     emit('update:modelValue', newVal);
   })
@@ -1229,7 +1255,7 @@ by ZXLee
         refresherTriggered.value = false;
         refresherStatus.value = Enum.Refresher.Default;
         if (showComplete) isLoading.value = false;
-      }, 2000);
+      }, Math.max(2000, props.refresherCompleteDuration + 1000));
       return;
     }
     // #endif
@@ -1813,6 +1839,9 @@ by ZXLee
     nextTick(() => {
       // #ifdef VUE3-VAPOR || WEB
       _syncListHeight();
+      // #endif
+      // #ifdef APP-ANDROID
+      _syncReboundDuration();
       // #endif
       if (showCustomRefresher.value) {
         const refresherEle = zpxListRefresher.value;

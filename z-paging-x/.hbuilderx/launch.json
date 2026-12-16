@@ -4,6 +4,17 @@
         {
             "playground" : "standard",
             "type" : "uni-app:app-android"
+        },
+        {
+            "playground" : "standard",
+            "type" : "uni-app:app-ios"
+        },
+        {
+            "iOSProjectStandardBaseHistory" : {
+                "current" : "Pandora_simulator_debug_5.38.app"
+            },
+            "playground" : "standard",
+            "type" : "uni-app:app-ios_simulator"
         }
     ]
 }

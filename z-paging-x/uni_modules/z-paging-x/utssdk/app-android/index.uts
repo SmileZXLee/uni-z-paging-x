@@ -1,0 +1,14 @@
+import Integer from 'java.lang.Integer'
+
+// Vapor 页面无法直接访问原生视图，两种 Android 渲染模式共用此入口。
+export function setRefresherReboundDuration(element: UniElement, duration: number) {
+  try {
+    const view = element.getAndroidView()
+    if (view == null) return
+    // 只调用当前列表公开的方法，不依赖特定基座的刷新容器类名。
+    const setter = view.javaClass.getMethod('setReboundDuration', Integer.TYPE)
+    setter.invoke(view, Math.max(1, duration).toInt())
+  } catch (err) {
+    // 部分基座没有此方法，保留原生回弹时长。
+  }
+}

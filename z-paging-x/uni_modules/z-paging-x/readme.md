@@ -177,7 +177,7 @@ setZPXConfig({
 | refresher-complete-text    | 自定义下拉刷新刷新结束状态下的文字                           | String  | 刷新完成     | -      |
 | refresher-go-f2-text       | 自定义继续下拉进入二楼状态下的文字                            | String  | 松手进入二楼 | -      |
 | refresher-complete-delay   | 自定义下拉刷新结束以后延迟回弹的时间，单位为毫秒，默认为0    | Number  | 0            | -      |
-| refresher-complete-duration | 自定义下拉刷新结束回弹动画时间，单位为毫秒                   | Number  | 300          | -      |
+| refresher-complete-duration | 自定义下拉刷新回弹时长，单位为毫秒。Android 支持同步调整原生回弹时长，不支持的基座保留系统动画。iOS 原生收回时长由系统控制。 | Number | App 250，其他平台 300 | - |
 | refresher-background       | 下拉刷新区域背景颜色                                         | String  | #FFF         |        |
 | refresher-theme-style      | 下拉刷新的主题样式，未设置时使用`default-theme-style`          | String  | ''           | black、white |
 | refresher-default-img      | 自定义下拉刷新默认状态下的图片                                 | String  | ''           | -      |
