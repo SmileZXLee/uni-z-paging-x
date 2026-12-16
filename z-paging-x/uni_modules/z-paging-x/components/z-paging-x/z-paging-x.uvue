@@ -819,6 +819,10 @@ by ZXLee
   const refresherStatus = ref(Enum.Refresher.Default)
   // 设置当前下拉刷新状态，true 表示下拉刷新已经被触发，false 表示下拉刷新未被触发
   const refresherTriggered = ref(false)
+  // #ifdef APP-ANDROID
+  // released: 松手已发起请求，finished: 请求先于原生刷新回调完成。
+  let androidRefresh = 'idle';
+  // #endif
   // refresher节点高度
   const refresherNodeHeight = ref(0)
   // 下拉刷新最后更新时间更新的时间戳
@@ -1212,27 +1216,46 @@ by ZXLee
     queryFrom.value = Enum.QueryFrom.Reload;
     _emitQuery(pageNo.value, props.defaultPageSize);
   }
+  // 请求完成即可结束业务加载，刷新头则要等原生控件进入刷新状态才能收回。
+  const _finishRefresh = (showComplete: boolean) => {
+    if (!showComplete) isLoading.value = false;
+    // #ifdef APP-ANDROID
+    if (androidRefresh !== 'idle') {
+      // 同步返回时同一帧内 true -> false 会被合并，导致原生刷新头无法复位。
+      androidRefresh = 'finished';
+      // 切换页面或禁用刷新时可能没有原生回调，避免下次下拉仍被锁定。
+      refresherEndAnimateTimer.value = setTimeout(() => {
+        androidRefresh = 'idle';
+        refresherTriggered.value = false;
+        refresherStatus.value = Enum.Refresher.Default;
+        if (showComplete) isLoading.value = false;
+      }, 2000);
+      return;
+    }
+    // #endif
+    const wasTriggered = refresherTriggered.value;
+    refresherTriggered.value = false;
+    if (!wasTriggered && !showComplete) {
+      refresherStatus.value = Enum.Refresher.Default;
+      return;
+    }
+    // Android 回弹期间保持 Loading，收到 restore 立即复位。兜底定时器不控制原生动画。
+    let duration = props.refresherCompleteDuration;
+    // #ifdef APP-ANDROID
+    if (!showComplete && showCustomRefresher.value) duration = Math.max(duration, 1000);
+    // #endif
+    refresherEndAnimateTimer.value = setTimeout(() => {
+      if (showComplete || refresherStatus.value !== Enum.Refresher.Complete) {
+        refresherStatus.value = Enum.Refresher.Default;
+      }
+      if (showComplete) isLoading.value = false;
+    }, duration);
+  }
   // 直接结束下拉刷新状态
   const endRefresh = () => {
-    // 清理定时器
     _cleanRefresherCompleteDelayTimer()
     _cleanRefresherEndAnimateTimer()
-    const wasTriggered = refresherTriggered.value;
-    // 设置下拉刷新状态为结束
-    refresherTriggered.value = false;
-    isLoading.value = false;
-    // 若此前不是触发下拉刷新的状态，直接置为Default
-    // 若此前处于下拉刷新中，状态保持不变（保持Loading等），等收回动画完成触发_onRefresherrestore时再切回Default，避免收回过程中显示"继续下拉刷新"
-    if (!wasTriggered) {
-      refresherStatus.value = Enum.Refresher.Default;
-    } else {
-      // 兜底定时器：若平台未触发refresherrestore，回弹动画结束后重置状态
-      refresherEndAnimateTimer.value = setTimeout(() => {
-        if (refresherStatus.value !== Enum.Refresher.Complete) {
-          refresherStatus.value = Enum.Refresher.Default;
-        }
-      }, props.refresherCompleteDuration);
-    }
+    _finishRefresh(false)
   }
 
   // 聊天记录模式：首屏数据渲染后滚动到底部，多次触发以避免list-item尚未渲染完毕导致位置不正确
@@ -1291,13 +1314,7 @@ by ZXLee
       _cleanRefresherCompleteDelayTimer();
       _cleanRefresherEndAnimateTimer();
       refresherCompleteDelayTimer.value = setTimeout(() => {
-        // 触发系统收回动画（refresher-triggered=false），此时仍保持Complete状态显示成功图标和文字
-        refresherTriggered.value = false;
-        // 等收回动画结束后，再将状态切回default，箭头变回原来的样子
-        refresherEndAnimateTimer.value = setTimeout(() => {
-          refresherStatus.value = Enum.Refresher.Default;
-          isLoading.value = false;
-        }, props.refresherCompleteDuration);
+        _finishRefresh(true);
       }, props.refresherCompleteDelay);
     } else {
       // 无需延迟，直接结束
@@ -1593,7 +1610,8 @@ by ZXLee
     emit('refresherF2Change', 'close');
   }
   // 处理用户下拉刷新
-  const _handleRefresh = () => {
+  const _handleRefresh = (event: RefresherEvent | null) => {
+    if (f2Distance.value > 0) f2Distance.value = finalRefresherThreshold.value;
     // 清理可能正在进行的complete延迟定时器
     _cleanRefresherCompleteDelayTimer()
     _cleanRefresherEndAnimateTimer()
@@ -1605,16 +1623,31 @@ by ZXLee
     if (!props.refresherOnly) {
       _emitQuery(pageNo.value, props.defaultPageSize);
     }
+    if (event != null) emit('refresherrefresh', event);
+    emit('onRefresh');
+    emit('refresh');
   }
   // #ifdef APP-ANDROID
-  // Android 的 refresherrefresh 在刷新头回弹到普通刷新高度后才到达。
-  // 手势松开时从最后一帧预览直接展开，原生回调只负责收回刷新头。
+  // Android 的刷新回调在原生回弹后才到达。松手即开始加载，让请求和回弹并行。
   const _onListTouchend = (e: UniTouchEvent) => {
-    if (!canShowF2.value || !finalRefresherEnabled.value || e.touches.length > 0) return;
+    if (!finalRefresherEnabled.value || e.touches.length > 0) return;
     if (f2Phase.value !== 'idle' || refresherTriggered.value || f2Releasing.value) return;
-    if (refresherStatus.value !== Enum.Refresher.GoF2 || f2Distance.value < f2Threshold.value) return;
+    if (refresherStatus.value === Enum.Refresher.ReleaseToRefresh && showCustomRefresher.value) {
+      androidRefresh = 'released';
+      _handleRefresh(null);
+      return;
+    }
+    if (!canShowF2.value || refresherStatus.value !== Enum.Refresher.GoF2 || f2Distance.value < f2Threshold.value) return;
     f2Releasing.value = true;
     goF2();
+  }
+  const _settleAndroidRefresh = () => {
+    const finished = androidRefresh === 'finished';
+    androidRefresh = 'idle';
+    if (finished) {
+      _cleanRefresherEndAnimateTimer();
+      _finishRefresh(refresherStatus.value === Enum.Refresher.Complete);
+    }
   }
   // #endif
   // 只收回原生刷新头，不结束列表中可能仍在进行的分页请求
@@ -1628,6 +1661,11 @@ by ZXLee
   // 下拉刷新被触发事件
   const _onRefresherrefresh = (e: RefresherEvent) => {
     // #ifdef APP-ANDROID
+    if (androidRefresh !== 'idle') {
+      _settleAndroidRefresh();
+      emit('refresherrefresh', e);
+      return;
+    }
     // 即使用户已经关闭二楼，也不能把同一次松手当成新的刷新。
     if (f2Releasing.value) {
       _finishF2Refresh();
@@ -1649,14 +1687,13 @@ by ZXLee
       _finishF2Refresh();
       return;
     }
-    if (f2Distance.value > 0) f2Distance.value = finalRefresherThreshold.value;
-    _handleRefresh();
-    emit('refresherrefresh', e);
-    emit('onRefresh');
-    emit('refresh');
+    _handleRefresh(e);
   }
   // 下拉刷新被复位事件
   const _onRefresherrestore = (e: RefresherEvent) => {
+    // #ifdef APP-ANDROID
+    _settleAndroidRefresh();
+    // #endif
     f2Releasing.value = false;
     emit('refresherrestore', e);
     _restoreF2Preview();
@@ -1668,6 +1705,9 @@ by ZXLee
   }
   // 下拉刷新被中止事件
   const _onRefresherabort = (e: RefresherEvent) => {
+    // #ifdef APP-ANDROID
+    _settleAndroidRefresh();
+    // #endif
     f2Releasing.value = false;
     emit('refresherabort', e);
     _restoreF2Preview();
@@ -1798,6 +1838,8 @@ by ZXLee
   })
 
   onBeforeUnmount(() => {
+    _cleanRefresherCompleteDelayTimer();
+    _cleanRefresherEndAnimateTimer();
     swiper?.register(props.swiperIndex, null);
     // #ifdef VUE3-VAPOR || WEB
     listMounted = false;
