@@ -29,9 +29,12 @@ by ZXLee
     <!-- #ifdef APP -->
     :associative-container="associativeContainer"
     <!-- #endif -->
-    :id="listId" :refresher-enabled="finalRefresherEnabled" :refresher-threshold="finalRefresherThreshold" :refresher-max-drag-distance="finalRefresherMaxDragDistance" :refresher-triggered="refresherTriggered" :refresher-default-style="useCustomRefresher ? 'none' : 'black'" :custom-nested-scroll="customNestedScroll" :refresher-background="showF2 ? 'transparent' : refresherBackground"
+    :id="listId" :refresher-enabled="finalRefresherEnabled" :refresher-threshold="finalRefresherThreshold" :refresher-max-drag-distance="finalRefresherMaxDragDistance" :refresher-triggered="refresherTriggered" :refresher-default-style="useCustomRefresher ? 'none' : 'black'" :custom-nested-scroll="customNestedScroll" :refresher-background="(showF2 || f2Releasing) ? 'transparent' : refresherBackground"
     :bounces="rebound" :scroll-top="scrollTop" :show-scrollbar="showScrollbar" :scroll-with-animation="finalScrollWithAnimation"
     @refresherpulling="_onRefresherpulling" @refresherrefresh="_onRefresherrefresh" @refresherrestore="_onRefresherrestore" @refresherabort="_onRefresherabort" @scrolltolower="_onScrolltolower" @scrolltoupper="_onScrolltoupper" @scroll="_onScroll"
+    <!-- #ifdef APP-ANDROID -->
+    @touchend="_onListTouchend"
+    <!-- #endif -->
     @startnestedscroll="_onStartNestedScroll" @nestedprescroll="_onNestedPreScroll" @touchstart="_onListTouchstart">
       <slot />
       <!-- 聊天记录模式：加载更多(历史消息)，列表倒置后位于视觉顶部，内容需再倒置回来 -->
@@ -78,7 +81,7 @@ by ZXLee
       <!-- #ifndef WEB -->
       <list-item v-if="showCustomRefresher" slot="refresher">
       <!-- #endif -->
-        <view ref="zpxListRefresher" class="zpx-list-refresher" :style="{ width: contentWidth + 'px' }">
+        <view ref="zpxListRefresher" class="zpx-list-refresher" :style="{ width: contentWidth + 'px', opacity: f2Releasing ? 0 : 1 }">
           <!-- 普通刷新头始终参与测量，二楼提示叠放在同一位置，不改变原生刷新阈值 -->
           <view class="zpx-refresher-face" :style="{ opacity: showF2Hint ? 0 : 1 }">
             <view v-if="canShowF2 && !$slots['refresher']" class="zpx-f2-hint" :style="{ backgroundColor: refresherBackground, opacity: 0.8 }" />
@@ -100,7 +103,7 @@ by ZXLee
     <!-- #ifdef APP -->
     :associative-container="associativeContainer"
     <!-- #endif -->
-    :id="listId" :refresher-enabled="finalRefresherEnabled" :refresher-threshold="finalRefresherThreshold" :refresher-max-drag-distance="finalRefresherMaxDragDistance" :refresher-triggered="refresherTriggered" :refresher-default-style="useCustomRefresher ? 'none' : 'black'" :refresher-background="showF2 ? 'transparent' : refresherBackground"
+    :id="listId" :refresher-enabled="finalRefresherEnabled" :refresher-threshold="finalRefresherThreshold" :refresher-max-drag-distance="finalRefresherMaxDragDistance" :refresher-triggered="refresherTriggered" :refresher-default-style="useCustomRefresher ? 'none' : 'black'" :refresher-background="(showF2 || f2Releasing) ? 'transparent' : refresherBackground"
     <!-- #ifndef VUE3-VAPOR -->
     :custom-nested-scroll="customNestedScroll"
     <!-- #endif -->
@@ -109,6 +112,9 @@ by ZXLee
     <!-- #endif -->
     :bounces="rebound" :scroll-top="scrollTop" :show-scrollbar="showScrollbar" :scroll-with-animation="finalScrollWithAnimation"
     @refresherpulling="_onRefresherpulling" @refresherrefresh="_onRefresherrefresh" @refresherrestore="_onRefresherrestore" @refresherabort="_onRefresherabort" @scrolltolower="_onScrolltolower" @scrolltoupper="_onScrolltoupper" @scroll="_onScroll"
+    <!-- #ifdef APP-ANDROID -->
+    @touchend="_onListTouchend"
+    <!-- #endif -->
     @startnestedscroll="_onStartNestedScroll" @nestedprescroll="_onNestedPreScroll" @touchstart="_onListTouchstart">
       <slot />
       <!-- 聊天记录模式：加载更多(历史消息)，列表倒置后位于视觉顶部，内容需再倒置回来 -->
@@ -143,7 +149,7 @@ by ZXLee
       <!-- #ifndef WEB -->
       <view v-if="showCustomRefresher" slot="refresher">
       <!-- #endif -->
-        <view ref="zpxListRefresher" class="zpx-list-refresher" :style="{ width: contentWidth + 'px' }">
+        <view ref="zpxListRefresher" class="zpx-list-refresher" :style="{ width: contentWidth + 'px', opacity: f2Releasing ? 0 : 1 }">
           <!-- 普通刷新头始终参与测量，二楼提示叠放在同一位置，不改变原生刷新阈值 -->
           <view class="zpx-refresher-face" :style="{ opacity: showF2Hint ? 0 : 1 }">
             <view v-if="canShowF2 && !$slots['refresher']" class="zpx-f2-hint" :style="{ backgroundColor: refresherBackground, opacity: 0.8 }" />
@@ -873,6 +879,8 @@ by ZXLee
   // idle 时由手势控制露出距离；ready 用于主动调用 goF2 时的首帧
   const f2Phase = ref('idle')
   const f2Distance = ref(0)
+  // 提前展开后，原生刷新头仍在回弹。复位前隐藏它，避免快速关闭二楼时闪现。
+  const f2Releasing = ref(false)
   const contentHeight = ref(0)
   const listTop = ref(0)
   let f2Timer: number = -1
@@ -968,12 +976,17 @@ by ZXLee
   })
   const f2ListStyle = computed((): UTSJSONObject => {
     if (!canShowF2.value || props.useChatRecordMode) return {};
-    // 展开比原生回弹快时，列表少移动尚未收回的距离，避免二楼下沿与首行之间露白
     let offset = 0;
     if (f2Phase.value === 'open') {
+      // #ifdef APP-ANDROID
+      // 松手时列表仍有完整的下拉位移，只移动二楼剩余的展开距离。
+      offset = Math.max(0, contentHeight.value - listTop.value - f2Distance.value);
+      // #endif
+      // #ifndef APP-ANDROID
       const ratio = Math.min(1, f2Duration.value / Math.max(1, props.refresherCompleteDuration));
       // 取回弹加速段的保守估计，让首行始终衔接在二楼下沿或被其覆盖
       offset = Math.max(0, contentHeight.value - listTop.value - f2Distance.value * (1 - ratio * ratio));
+      // #endif
     }
     return {
       zIndex: 2,
@@ -1525,6 +1538,7 @@ by ZXLee
     if (enabled) {
       nextTick(() => { _measureF2(); })
     } else {
+      f2Releasing.value = false;
       _resetF2();
     }
   })
@@ -1541,6 +1555,7 @@ by ZXLee
     if (f2Phase.value === 'restore') _resetF2();
     if (f2Phase.value !== 'idle') return;
     if (canShowF2.value && !refresherTriggered.value) {
+      f2Releasing.value = false;
       f2Distance.value = Math.max(0, dy);
     }
     if (dy < finalRefresherThreshold.value) {
@@ -1591,8 +1606,34 @@ by ZXLee
       _emitQuery(pageNo.value, props.defaultPageSize);
     }
   }
+  // #ifdef APP-ANDROID
+  // Android 的 refresherrefresh 在刷新头回弹到普通刷新高度后才到达。
+  // 手势松开时从最后一帧预览直接展开，原生回调只负责收回刷新头。
+  const _onListTouchend = (e: UniTouchEvent) => {
+    if (!canShowF2.value || !finalRefresherEnabled.value || e.touches.length > 0) return;
+    if (f2Phase.value !== 'idle' || refresherTriggered.value || f2Releasing.value) return;
+    if (refresherStatus.value !== Enum.Refresher.GoF2 || f2Distance.value < f2Threshold.value) return;
+    f2Releasing.value = true;
+    goF2();
+  }
+  // #endif
+  // 只收回原生刷新头，不结束列表中可能仍在进行的分页请求
+  const _finishF2Refresh = () => {
+    refresherTriggered.value = true;
+    nextTick(() => {
+      refresherTriggered.value = false;
+      refresherStatus.value = Enum.Refresher.Default;
+    })
+  }
   // 下拉刷新被触发事件
   const _onRefresherrefresh = (e: RefresherEvent) => {
+    // #ifdef APP-ANDROID
+    // 即使用户已经关闭二楼，也不能把同一次松手当成新的刷新。
+    if (f2Releasing.value) {
+      _finishF2Refresh();
+      return;
+    }
+    // #endif
     if (!finalRefresherEnabled.value) return;
     if (f2Phase.value === 'open' || f2Phase.value === 'ready') return;
     let enterF2 = refresherStatus.value === Enum.Refresher.GoF2;
@@ -1605,12 +1646,7 @@ by ZXLee
       if (canShowF2.value) f2Distance.value = e.detail.dy;
       // #endif
       goF2();
-      // 只收回原生刷新头，不结束列表中可能仍在进行的分页请求
-      refresherTriggered.value = true;
-      nextTick(() => {
-        refresherTriggered.value = false;
-        refresherStatus.value = Enum.Refresher.Default;
-      })
+      _finishF2Refresh();
       return;
     }
     if (f2Distance.value > 0) f2Distance.value = finalRefresherThreshold.value;
@@ -1621,6 +1657,7 @@ by ZXLee
   }
   // 下拉刷新被复位事件
   const _onRefresherrestore = (e: RefresherEvent) => {
+    f2Releasing.value = false;
     emit('refresherrestore', e);
     _restoreF2Preview();
     // 刷新完成状态由回弹定时器复位，同时解除加载锁定
@@ -1631,6 +1668,7 @@ by ZXLee
   }
   // 下拉刷新被中止事件
   const _onRefresherabort = (e: RefresherEvent) => {
+    f2Releasing.value = false;
     emit('refresherabort', e);
     _restoreF2Preview();
     if (refresherStatus.value === Enum.Refresher.GoF2 || refresherStatus.value === Enum.Refresher.ReleaseToRefresh) {
