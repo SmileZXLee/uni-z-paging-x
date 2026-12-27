@@ -42,6 +42,16 @@
   overflow: hidden;
 }
 
+/* #ifdef APP-HARMONY && !VUE3-VAPOR */
+/* 鸿蒙 VDOM 会把刷新插槽计入列表的 flex 布局，收起时仍挤占空态高度。 */
+.zpx-refresher-slot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+/* #endif */
+
 .zpx-refresher-face {
   transition-property: opacity;
   transition-duration: 120ms;

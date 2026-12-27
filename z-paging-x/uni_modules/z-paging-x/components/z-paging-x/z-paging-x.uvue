@@ -83,7 +83,7 @@ by ZXLee
       <component :is="listItemIs" v-if="showCustomRefresher" slot="refresher">
       <!-- #endif -->
       <!-- #ifndef WEB -->
-      <list-item v-if="showCustomRefresher" slot="refresher">
+      <list-item v-if="showCustomRefresher" slot="refresher" class="zpx-refresher-slot">
       <!-- #endif -->
         <view ref="zpxListRefresher" class="zpx-list-refresher" :style="{ width: contentWidth + 'px', opacity: f2Releasing ? 0 : 1 }">
           <!-- 普通刷新头始终参与测量，二楼提示叠放在同一位置，不改变原生刷新阈值 -->
@@ -157,7 +157,7 @@ by ZXLee
       <component :is="listItemIs" v-if="showCustomRefresher" slot="refresher">
       <!-- #endif -->
       <!-- #ifndef WEB -->
-      <view v-if="showCustomRefresher" slot="refresher">
+      <view v-if="showCustomRefresher" slot="refresher" class="zpx-refresher-slot">
       <!-- #endif -->
         <view ref="zpxListRefresher" class="zpx-list-refresher" :style="{ width: contentWidth + 'px', opacity: f2Releasing ? 0 : 1 }">
           <!-- 普通刷新头始终参与测量，二楼提示叠放在同一位置，不改变原生刷新阈值 -->
