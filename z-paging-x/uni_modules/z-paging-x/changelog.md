@@ -1,4 +1,4 @@
-## 1.0.2（2026-12-27）
+## 1.0.2 (2026-12-27)
 1. `新增` `#cell` 行插槽，默认渲染 `v-model` 绑定的数据，也可通过 `cell-data` 传入分组或筛选后的数据。App 蒸汽模式下使用 `list-view` 和 `#cell` 可复用列表项，旧版默认插槽写法仍可使用。
 2. `新增` `z-paging-x-swiper` 组件，支持横滑切换选项卡、标签栏吸顶和独立分页。每个选项卡保留滚动位置，下拉刷新头显示在 banner 上方。
 3. `新增` `refresher-only` 仅启用下拉刷新，`hide-empty-view` 可隐藏空数据和加载失败视图。
@@ -12,7 +12,6 @@
 11. `修复` iOS 和鸿蒙端 banner 无法随列表收起、标签栏无法吸顶的问题。修复鸿蒙端选项卡指示线偏移及蒸汽模式下列表滚动后无法横滑切页的问题。
 12. `修复` 鸿蒙端刷新图标缺失、同步调用 `complete()` 后刷新头未收回，以及 VDOM 模式下未绑定 `v-model` 时空数据视图不显示的问题。
 13. `修复` 快速上下滚动时返回顶部按钮意外消失的问题。
-
 ## 1.0.1（2026-09-14）
 1.`新增` 适配蒸汽模式(Vapor)：全局配置`setZPXConfig`在蒸汽模式下生效；空数据图在蒸汽模式及web端正确铺满居中；修复蒸汽模式下下拉刷新箭头与loading动画失效的问题；移除蒸汽模式已废弃的`rebound`、`custom-nested-scroll`、`space`等属性的使用。  
 2.`新增` 聊天记录模式：props：`use-chat-record-mode`、`auto-hide-keyboard-when-chat`、`auto-adjust-position-when-chat`、`chat-adjust-position-offset`、`auto-to-bottom-when-chat`、`show-chat-loading-when-reload`、`chat-loading-more-default-as-loading`；方法：`addChatRecordData`、`doChatRecordLoadMore`；events：`@cellStyleChange`、`@keyboardHeightChange`、`@hidedKeyboard`；slots：`chatLoading`、`chatNoMore`。  

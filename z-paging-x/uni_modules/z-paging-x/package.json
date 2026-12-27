@@ -10,7 +10,7 @@
     "分页",
     "下拉刷新",
     "上拉加载"
-  ],
+],
   "repository": "https://github.com/SmileZXLee/uni-z-paging-x",
   "engines": {
     "HBuilderX": "^5.0",
@@ -38,7 +38,8 @@
     "npmurl": "https://www.npmjs.com/package/z-paging-x",
     "darkmode": "x",
     "i18n": "x",
-    "widescreen": "√"
+    "widescreen": "√",
+    "vapor": "√"
   },
   "uni_modules": {
     "dependencies": [],
@@ -52,19 +53,35 @@
       "client": {
         "uni-app-x": {
           "web": {
-            "safari": "√",
-            "chrome": "√"
+            "safari": {
+                "extVersion": "1.0.2",
+                "minVersion": ""
+            },
+            "chrome": {
+                "extVersion": "1.0.2",
+                "minVersion": ""
+            }
           },
           "app": {
             "android": {
-                "extVersion": "",
-                "minVersion": "21"
+              "extVersion": "1.0.2",
+              "minVersion": "21"
             },
-            "ios": "√",
-            "harmony": "√"
+            "ios": {
+                "extVersion": "1.0.2",
+                "minVersion": ""
+            },
+            "harmony": {
+                "extVersion": "1.0.2",
+                "minVersion": ""
+            }
           },
           "mp": {
-            "weixin": "√"
+            "weixin": {
+                "extVersion": "1.0.2",
+                "minVersion": ""
+            },
+            "alipay": "-"
           }
         }
       }
