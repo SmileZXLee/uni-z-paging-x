@@ -51,12 +51,12 @@ npm update z-paging-x
 		<template #top>
 			<common-tabs :list="tabList" @change="tabChange" />
 		</template>
-		<list-item v-for="(item, index) in dataList" :key="index">
+		<template #cell="{ item }">
 			<view class="list-item">
-				<text class="list-item-title">{{item.title}}</text>
-				<text class="list-item-type">{{item.detail}}</text>
+				<text class="list-item-title">{{ (item as ListItem).title }}</text>
+				<text class="list-item-type">{{ (item as ListItem).detail }}</text>
 			</view>
-		</list-item>
+		</template>
 	</z-paging-x>
 </template>
 
@@ -91,6 +91,25 @@ npm update z-paging-x
 </script>
 ```
 
+### 使用 `#cell` 渲染列表行
+
+提供 `#cell` 时，组件默认逐行渲染 `v-model` 绑定的数组。插槽接收当前行 `item` 和从 0 开始的行下标 `index`，无需再写 `v-for` 或包裹 `list-item`。
+
+需要分组、筛选或单独提供行数据时，可通过 `cell-data` 覆盖。显式传入空数组会渲染零行。双列图片示例见 `pages/common-demo/common-demo.uvue`，其中 `rowList` 将 `dataList` 每两张图片分为一行。调用 `complete` 时仍传本次请求的原始数据，分页数量按原始条数计算。
+
+```html
+<z-paging-x ref="paging" v-model="(dataList as Photo[])" :cell-data="rowList" @query="queryList">
+  <template #cell="{ item }">
+    <view style="flex-direction: row;">
+      <image v-for="photo in (item as Photo[])" :key="photo.id" :src="photo.img" style="width: 50%;" />
+    </view>
+  </template>
+</z-paging-x>
+```
+
+- 默认的 `list-is="list-view"` 由组件创建带 `key` 的 `list-item`，满足 [App 蒸汽模式的复用条件](https://doc.dcloud.net.cn/uni-app-x/app-vapor.html)。`list-is="scroll-view"` 使用普通 `view` 渲染每一行，不提供原生列表复用。
+- 旧页面仍可在默认插槽中自行循环。未提供 `#cell` 时，组件不会额外创建行。App 蒸汽模式下跨文件的 `list-item` 循环无法复用，长列表建议迁移到 `#cell`。迁移时移除旧循环，避免重复渲染。
+
 ### 吸顶选项卡与横滑分页
 
 `z-paging-x-swiper` 为每个选项卡管理一个 `z-paging-x`。首次选中时加载数据，切换时对齐头部，吸顶后各页独立记住阅读位置。完整示例见 `pages/sticky-swiper-demo/sticky-swiper-demo.uvue`。
@@ -101,14 +120,14 @@ npm update z-paging-x
   <template #tabs>
     <common-tabs :list="tabList" :current="current" @change="tabChange" />
   </template>
-  <template #item="{ item }">
+  <template #cell="{ item }">
     <text>{{ (item as ListItem).title }}</text>
   </template>
 </z-paging-x-swiper>
 ```
 
 - `count` 为选项卡数量，`current` 从 0 开始。点击标签时将 `current` 设为目标下标。示例中的 `common-tabs` 可换成自己的标签栏。
-- `#header` 随列表收起，`#tabs` 保持吸顶。`#item` 接收 `item`、行下标 `index` 和选项卡下标 `tabIndex`。组件已创建列表项，只需填写行内容。
+- `#header` 随列表收起，`#tabs` 保持吸顶。`#cell` 接收 `item`、行下标 `index` 和选项卡下标 `tabIndex`。组件已创建列表项，只需填写行内容。原有的 `#item` 插槽仍可使用，同时提供时优先使用 `#cell`。
 - `#refresher` 接收 `refresherStatus`，下拉时显示在 `#header` 上方。自定义刷新头时将 `refresher-threshold` 设为刷新头的像素高度，默认 40。可通过 `refresher-enabled` 关闭刷新，通过 `default-page-size` 设置每页条数。
 - `@query(tabIndex, pageNo, pageSize, from)` 中使用发起请求时的 `tabIndex` 回填，避免切页时把结果写入其他列表。将 `ref="paging"` 声明为 `ref<ZPagingXSwiperComponentPublicInstance | null>(null)`，成功时调用 `paging.value?.complete(tabIndex, data)`，失败时调用 `paging.value?.completeByError(tabIndex)`。也可用 `completeByTotal(tabIndex, data, total)` 或 `completeByNoMore(tabIndex, data, noMore)`。`reload()` 重新加载当前页。
 - 容器需要有确定的可用高度。页面在 `pages.json` 中关闭系统下拉刷新，Web 和小程序可设置 `disableScroll: true` 防止页面与列表同时滚动。窗口大小或头部高度改变后，在 `nextTick` 中调用 `updateLayout()` 重新测量。`@transition`、`@animationfinish` 和 `@resize(width)` 可用于同步标签栏指示线。
@@ -149,6 +168,7 @@ setZPXConfig({
 | 参数                 | 说明                                                         | 类型    | 默认值    | 可选值      |
 | :------------------- | :----------------------------------------------------------- | :------ | :-------- | :---------- |
 | list-is              | list的类型：`list-view`或`scroll-view`                       | String  | list-view | scroll-view |
+| cell-data            | 传给 `#cell` 的行数组，可用于分组或筛选 | Array | `v-model` 绑定的数组 | - |
 | list-id              | list的id                                                     | String  | ''        | -           |
 | show-scrollbar       | 控制是否出现滚动条                                           | Boolean | true      | false       |
 | rebound              | 控制是否回弹效果                                             | Boolean | true      | false       |
@@ -238,7 +258,7 @@ setZPXConfig({
 
 #### 聊天记录模式配置
 
-> 聊天记录模式下列表会被倒置，数组第0项(最新消息)显示在底部，滚动到视觉顶部会自动触发`@query`加载更多历史消息(from为load-more)，历史消息拼接到数组末尾，加载过程无闪动。`complete`传入的数据应为服务端返回的“新→旧”顺序(与真实IM接口及z-paging一致)。因为列表被倒置，每个列表项需要绑定`@cellStyleChange`回传的样式再倒置回来(见demo)。当第一页就没有更多数据(不满一页)时列表不倒置，消息从顶部开始排列。发送新消息请调用`addChatRecordData`。
+> 聊天记录模式下列表会被倒置，数组第0项(最新消息)显示在底部，滚动到视觉顶部会自动触发`@query`加载更多历史消息(from为load-more)，历史消息拼接到数组末尾，加载过程无闪动。`complete`传入的数据应为服务端返回的“新→旧”顺序(与真实IM接口及z-paging一致)。使用 `#cell` 时组件自动处理列表项方向。旧默认插槽仍需为每个列表项绑定 `@cellStyleChange` 回传的样式。当第一页就没有更多数据(不满一页)时列表不倒置，消息从顶部开始排列。发送新消息请调用`addChatRecordData`。
 
 | 参数                                | 说明                                                         | 类型    | 默认值 | 可选值 |
 | :---------------------------------- | :----------------------------------------------------------- | :------ | :----- | :----- |
@@ -272,7 +292,7 @@ setZPXConfig({
 | @keyboardHeightChange  | 聊天记录模式中键盘高度改变(仅App)                              | `参数1`:键盘高度，单位px                                       |
 | @hidedKeyboard         | 聊天记录模式中用户触摸列表导致键盘被自动隐藏时触发             | -                                                            |
 | @refresherF2Change     | 下拉进入二楼状态改变                                         | `参数1`:go(进入二楼)；close(退出二楼)                          |
-| @cellStyleChange       | 聊天记录模式中列表项需要绑定的样式改变(列表倒置时为倒置样式)，请将其绑定到每个列表项的`:style`上 | `参数1`:cellStyle(UTSJSONObject)                               |
+| @cellStyleChange       | 聊天记录模式中列表项的倒置样式改变。仅旧默认插槽需绑定到每个列表项的 `:style` 上 | `参数1`:cellStyle(UTSJSONObject)                               |
 
 ### methods
 
@@ -298,6 +318,7 @@ setZPXConfig({
 
 | 名称      | 说明                                                         |
 | :-------- | ------------------------------------------------------------ |
+| cell      | 默认使用 `v-model` 的数据，可由 `cell-data` 覆盖。接收当前行 `item` 和从 0 开始的行索引 `index`，无需再包裹 `list-item`。 |
 | top       | 可以将自定义导航栏、tab-view等需要固定的`(不需要跟着滚动的)`元素放入`slot="top"`的view中。<br/>注意，当有多个需要固定的view时，请用一个view包住它们，并且在这个view上设置`slot="top"`。需要固定在顶部的view请勿设置`position: fixed;` |
 | bottom    | 可以将需要固定在底部的`(不需要跟着滚动的)`元素放入`slot="bottom"`的view中。<br/>注意，当有多个需要固定的view时，请用一个view包住它们，并且在这个view上设置`slot="bottom"`。需要固定在底部的view请勿设置`position: fixed;`。 |
 | refresher | 自定义下拉刷新view，设置后则不使用uni自带的下拉刷新view和z-paging自定义的下拉刷新view。<br>slot-scope="{ refresherStatus(default:默认状态；release-to-refresh:松手立即刷新；loading:刷新中；complete:刷新结束；go-f2:松手进入二楼) }" |

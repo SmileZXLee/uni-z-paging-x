@@ -37,6 +37,10 @@ by ZXLee
     <!-- #endif -->
     @startnestedscroll="_onStartNestedScroll" @nestedprescroll="_onNestedPreScroll" @touchstart="_onListTouchstart">
       <slot />
+      <!-- Vapor 要求可回收的 list-item 循环与 list-view 位于同一模板。 -->
+      <list-item v-for="(item, index) in cellRows" :key="index" :style="[chatRecordRotateStyle]">
+        <slot name="cell" :item="item" :index="index" />
+      </list-item>
       <!-- 聊天记录模式：加载更多(历史消息)，列表倒置后位于视觉顶部，内容需再倒置回来 -->
       <list-item v-if="showChatLoadMore" :style="[chatRecordRotateStyle]">
         <slot v-if="isChatNoMore" name="chatNoMore" />
@@ -120,6 +124,9 @@ by ZXLee
     <!-- #endif -->
     @startnestedscroll="_onStartNestedScroll" @nestedprescroll="_onNestedPreScroll" @touchstart="_onListTouchstart">
       <slot />
+      <view v-for="(item, index) in cellRows" :key="index" :style="[chatRecordRotateStyle]">
+        <slot name="cell" :item="item" :index="index" />
+      </view>
       <!-- 聊天记录模式：加载更多(历史消息)，列表倒置后位于视觉顶部，内容需再倒置回来 -->
       <view v-if="showChatLoadMore" :style="[chatRecordRotateStyle]">
         <slot v-if="isChatNoMore" name="chatNoMore" />
@@ -223,6 +230,7 @@ by ZXLee
   // #ifdef APP-ANDROID
   import { setRefresherReboundDuration } from '@/uni_modules/z-paging-x'
   // #endif
+  import type { PropType } from 'vue'
   import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, useSlots, inject } from 'vue'
   import { PagingSwiperList, PagingSwiperContext } from './types/swiper.uts'
   import zPagingRefresher from './components/z-paging-refresher.uvue'
@@ -653,6 +661,17 @@ by ZXLee
       type: String,
       default: gc<string>('list-is', 'list-view'),
     },
+    modelValue: {
+      type: Array as PropType<any[]>,
+      default: (): any[] => []
+    },
+    /**
+     * @description #cell 的行数据，未指定时使用 v-model，显式传入空数组则不渲染行
+     */
+    cellData: {
+      type: Array as PropType<any[]>,
+      default: null
+    },
     /**
      * @description list的id
      * @default ''
@@ -878,6 +897,11 @@ by ZXLee
   const pageNo = ref(1)
   // 当前列表总数据
   const totalData = ref<any[]>([])
+  // 旧用法在默认插槽中自行循环，不能再为 v-model 中的每一项创建空行。
+  const cellRows = computed((): any[] => {
+    if (slots['cell'] == null) return [];
+    return props.cellData ?? props.modelValue;
+  })
 
   // 默认的点击返回顶部图片
   const base64BackToTopImg = ref(base64BackToTop)
@@ -1067,7 +1091,7 @@ by ZXLee
   const isChatRecordModeAndInversion = computed((): boolean => {
     return props.useChatRecordMode && !isFirstPageAndNoMore.value;
   })
-  // 聊天记录模式：倒置样式，作用于列表本身，同时通过@cellStyleChange回传给使用者绑定到每个列表项上以倒置回来
+  // 聊天记录模式：倒置样式，作用于列表和 #cell 行，旧默认插槽通过 @cellStyleChange 获取相同样式
   const chatRecordRotateStyle = computed((): UTSJSONObject => {
     return isChatRecordModeAndInversion.value ? { transform: 'scale(1, -1)' } : {};
   })

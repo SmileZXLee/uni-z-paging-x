@@ -44,12 +44,12 @@
     </view>
     <!-- #endif -->
     <swiper class="zpx-swiper" :current="active" @change="onChange" @transition="onTransition" @animationfinish="onFinish">
-      <swiper-item v-for="(page, index) in pages" :key="index" class="zpx-swiper-item"
+      <swiper-item v-for="(page, tabIndex) in pages" :key="tabIndex" class="zpx-swiper-item"
         <!-- #ifdef WEB -->
-        @touchstart="onTouchStart(index, $event)" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
+        @touchstart="onTouchStart(tabIndex, $event)" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
         <!-- #endif -->
       >
-        <z-paging-x v-if="page.loaded" v-model="page.rows" :swiper-index="index" :list-id="listId(index)"
+        <z-paging-x v-if="page.loaded" v-model="page.rows" :swiper-index="tabIndex" :list-id="listId(tabIndex)"
           :default-page-size="defaultPageSize" :clean-list-when-reload="false" :show-refresher-when-reload="false"
           <!-- #ifdef APP -->
           :refresher-enabled="false"
@@ -61,21 +61,22 @@
           <!-- #endif -->
           <!-- #endif -->
           <!-- #ifndef APP -->
-          list-is="scroll-view" :scroll-to-top-when-reload="false" @scroll="onScroll(index, $event)"
+          list-is="scroll-view" :scroll-to-top-when-reload="false" @scroll="onScroll(tabIndex, $event)"
           <!-- #ifdef WEB -->
           :refresher-enabled="false"
           <!-- #endif -->
           <!-- #ifndef WEB -->
           :refresher-enabled="refresherEnabled" :refresher-threshold="threshold"
-          @refresherpulling="onPull(index, $event, false)" @refresherrefresh="onPull(index, threshold, true)"
-          @refresherrestore="onPull(index, 0, true)" @refresherabort="onPull(index, 0, true)"
+          @refresherpulling="onPull(tabIndex, $event, false)" @refresherrefresh="onPull(tabIndex, threshold, true)"
+          @refresherrestore="onPull(tabIndex, 0, true)" @refresherabort="onPull(tabIndex, 0, true)"
           <!-- #endif -->
           <!-- #endif -->
         >
           <!-- #ifdef APP -->
-          <list-item v-for="(item, rowIndex) in page.rows" :key="rowIndex">
-            <slot name="item" :item="item" :index="rowIndex" :tabIndex="index" />
-          </list-item>
+          <template #cell="{ item, index }">
+            <slot v-if="$slots['cell']" name="cell" :item="item" :index="index" :tabIndex="tabIndex" />
+            <slot v-else name="item" :item="item" :index="index" :tabIndex="tabIndex" />
+          </template>
           <!-- #endif -->
           <!-- #ifndef APP -->
           <!-- #ifndef WEB -->
@@ -85,8 +86,9 @@
           </template>
           <!-- #endif -->
           <view :style="{ paddingTop: (headerHeight + tabsHeight) + 'px', minHeight: (page.rows.length > 0 ? viewportHeight + headerHeight : 0) + 'px' }">
-            <view v-for="(item, rowIndex) in page.rows" :key="rowIndex">
-              <slot name="item" :item="item" :index="rowIndex" :tabIndex="index" />
+            <view v-for="(item, index) in page.rows" :key="index">
+              <slot v-if="$slots['cell']" name="cell" :item="item" :index="index" :tabIndex="tabIndex" />
+              <slot v-else name="item" :item="item" :index="index" :tabIndex="tabIndex" />
             </view>
           </view>
           <!-- #endif -->

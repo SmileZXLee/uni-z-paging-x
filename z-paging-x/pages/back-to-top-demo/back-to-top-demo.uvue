@@ -7,12 +7,12 @@
         <text class="back-to-top-tip-text">上滑超过 {{ threshold }}px 后，点击右下角按钮返回顶部</text>
       </view>
     </template>
-    <list-item v-for="(item, index) in dataList" :key="index">
+    <template #cell="{ item }">
       <view class="list-item">
-        <text class="list-item-title">{{ item.title }}</text>
-        <text class="list-item-type">{{ item.detail }}</text>
+        <text class="list-item-title">{{ (item as ListItem).title }}</text>
+        <text class="list-item-type">{{ (item as ListItem).detail }}</text>
       </view>
-    </list-item>
+    </template>
   </z-paging-x>
 </template>
 

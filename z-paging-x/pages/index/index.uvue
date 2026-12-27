@@ -1,16 +1,18 @@
 <template>
-  <z-paging-x ref="pagingX" layout-only @onRefresh="onRefresh">
+  <z-paging-x ref="pagingX" layout-only :cell-data="list" @onRefresh="onRefresh">
     <template #top>
       <index-nav />
     </template>
-    <list-item class="demo-item" v-for="(item,index) in list" :key="index" @click="itemClick(item)">
-      <view class="demo-item-main">
-        <text class="demo-item-title">{{item.title}}</text>
-        <text class="demo-item-subtitle" v-if="item.subTitle.length">{{item.subTitle}}</text>
-        <text class="demo-item-file-text">{{item.file + '.uvue'}}</text>
+    <template #cell="{ item }">
+      <view class="demo-item" @click="itemClick(item as Item)">
+        <view class="demo-item-main">
+          <text class="demo-item-title">{{(item as Item).title}}</text>
+          <text class="demo-item-subtitle" v-if="(item as Item).subTitle.length">{{(item as Item).subTitle}}</text>
+          <text class="demo-item-file-text">{{(item as Item).file + '.uvue'}}</text>
+        </view>
+        <image class="demo-item-more-img" src="../../static/more_icon.png"></image>
       </view>
-      <image class="demo-item-more-img" src="../../static/more_icon.png"></image>
-    </list-item>
+    </template>
   </z-paging-x>
 </template>
 

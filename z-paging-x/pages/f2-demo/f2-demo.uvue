@@ -37,12 +37,12 @@
     <template #f2>
       <custom-f2 :opened="opened" @closeF2="onCloseF2" />
     </template>
-    <list-item v-for="(item, index) in dataList" :key="index">
+    <template #cell="{ item }">
       <view class="list-item">
-        <text class="list-item-title">{{item.title}}</text>
-        <text class="list-item-type">{{item.detail}}</text>
+        <text class="list-item-title">{{ (item as ListItem).title }}</text>
+        <text class="list-item-type">{{ (item as ListItem).detail }}</text>
       </view>
-    </list-item>
+    </template>
   </z-paging-x>
 </template>
 

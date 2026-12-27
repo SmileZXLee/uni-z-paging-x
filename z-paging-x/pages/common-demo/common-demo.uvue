@@ -1,44 +1,66 @@
-<!-- 普通模式演示 -->
-
 <template>
-  <z-paging-x ref="pagingX" v-model="(dataList as ListItem[])" @query="queryList">
-    <template #top>
-      <common-tabs :list="tabList" @change="tabChange" />
-    </template>
-    <list-item v-for="(item, index) in dataList" :key="index">
-      <view class="list-item">
-        <text class="list-item-title">{{item.title}}</text>
-        <text class="list-item-type">{{item.detail}}</text>
-      </view>
-    </list-item>
-  </z-paging-x>
+	<z-paging-x ref="paging" v-model="(dataList as Photo[])" @query="queryList" style="padding-top: 20rpx;" :show-scrollbar="false"
+		list-is="list-view" :cell-data="rowList">
+		<template #cell="{ item }">
+			<view class="list-row">
+				<view v-for="photo in (item as Photo[])" :key="photo.id" style="width: 360rpx;">
+					<image :src="photo.img" mode="aspectFill" :lazy-load="true"
+						style="width: 360rpx;height: 500rpx;border-radius: 20rpx;margin-bottom: 10rpx;background-color:#fffced;"
+						@error="error"></image>
+				</view>
+			</view>
+		</template>
+	</z-paging-x>
 </template>
 
 <script setup lang="uts">
-  import { requestList, ListItem } from '@/http/request.uts'
+	import { ref, computed } from 'vue'
 
-  const pagingX = ref<ZPagingXComponentPublicInstance | null>(null)
+	type Photo = { id : string, img : string }
 
-  const tabList = ref(['测试1', '测试2', '测试3', '测试4'] as string[])
-  const tabIndex = ref(0)
-  const dataList = ref<ListItem[]>([])
+	const paging = ref<ZPagingXComponentPublicInstance | null>(null)
+	const dataList = ref<Photo[]>([])
 
-  const tabChange = (index: number) => {
-    tabIndex.value = index
-    pagingX.value?.reload()
-  }
+	const TOTAL = 500
 
-  const queryList = (pageNo: number, pageSize: number) => {
-    requestList({
-      pageNo: pageNo,
-      pageSize: pageSize,
-      type: tabIndex.value + 1
-    }).then((res: UTSJSONObject) => {
-      pagingX.value?.complete(res['data'] as any[])
-    })
-  }
+	const rowList = computed(() : any[] => {
+		const list = dataList.value
+		const rows : any[] = []
+		for (let i = 0; i < list.length; i += 2) {
+			if (i + 1 < list.length) {
+				rows.push([list[i], list[i + 1]])
+			} else {
+				rows.push([list[i]])
+			}
+		}
+		return rows
+	})
+
+	const error = (event : ImageErrorEvent) => {
+		console.log(event.type, event.detail);
+	}
+
+	const queryList = (pageNo : number, pageSize : number) => {
+		const list : any[] = []
+		const start = (pageNo - 1) * pageSize
+		const end = Math.min(start + pageSize, TOTAL)
+		for (let i = start; i < end; i++) {
+			list.push({
+				id: 'demo_' + i,
+				img: 'https://picsum.photos/seed/' + i + '/720/2000'
+				// img: 'https://miaobi-lite.bj.bcebos.com/miaobi/5mao/b%27LV8xNzMwNTczMTQxLjYyNjI4Nzc%3D%27/0.png?authorization=bce-auth-v1%2FALTAKmda7zOvhZVbRzBLewvCMU%2F2024-11-02T18%3A45%3A42Z%2F-1%2F%2Fd6ee634249e41f6158c60cc53e6501c2723b77582d2bfea943bd7bfcff1082ac'
+			} as Photo)
+		}
+		console.log(pageNo)
+		paging.value?.complete(list)
+	}
 </script>
 
-<style>
-  
+<style scoped>
+	.list-row {
+		width: 100%;
+		display: flex;
+		flex-direction: row;
+		justify-content: space-evenly;
+	}
 </style>

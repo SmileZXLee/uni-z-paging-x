@@ -14,7 +14,7 @@
     <template #tabs>
       <common-tabs ref="tabs" :list="tabList" @change="tabChange" />
     </template>
-    <template #item="{ item }">
+    <template #cell="{ item }">
       <view class="list-item">
         <text class="list-item-title">{{ (item as ListItem).title }}</text>
         <text class="list-item-type">{{ (item as ListItem).detail }}</text>

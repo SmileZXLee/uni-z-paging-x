@@ -8,12 +8,12 @@
           固定在顶部的view
         </view>
       </template>
-      <list-item v-for="(item, index) in dataList" :key="index">
+      <template #cell="{ item }">
         <view class="list-item">
-          <text class="list-item-title">{{item.title}}</text>
-          <text class="list-item-type">{{item.detail}}</text>
+          <text class="list-item-title">{{ (item as ListItem).title }}</text>
+          <text class="list-item-type">{{ (item as ListItem).detail }}</text>
         </view>
-      </list-item>
+      </template>
       <template #bottom>
         <view class="tip">
           固定在底部的view
