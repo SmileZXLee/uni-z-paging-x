@@ -5,9 +5,7 @@
     <scroll-view ref="tabScroll" class="swiper-tabs" direction="horizontal" :show-scrollbar="false">
       <view class="flex-row">
         <text ref="swipertab" class="swiper-tabs-item" :class="swiperIndex==index ? 'swiper-tabs-item-active' : ''"
-          v-for="(item, index) in list" :key="index" @click="onTabClick(index)">
-          {{ item }}
-        </text>
+          v-for="(item, index) in list" :key="index" @click="onTabClick(index)">{{ item }}</text>
       </view>
       <view ref="indicator" class="swiper-tabs-indicator">
         <view class="swiper-tabs-indicator-line" />
@@ -78,12 +76,12 @@
     const indicator_line_w = lerpNumber(current_size.w, move_to_size.w, percentage)
 
     // 通过 transform 更新指示线，避免重排版
-    // #ifdef APP
+    // #ifdef APP && !APP-HARMONY
     const x = indicator_line_x + indicator_line_w / 2
     indicator.value?.style?.setProperty('transform', `translateX(${x}px) scaleX(${indicator_line_w})`)
     // #endif
-    // #ifdef WEB || MP
-    // TODO chrome windows系统 transform scaleX渲染bug
+    // #ifdef WEB || MP || APP-HARMONY
+    // 鸿蒙放大 1px 容器会使内部的指示线偏离文字中心，直接使用实际宽度。
     const x = indicator_line_x
     indicator.value?.style?.setProperty('width', `${indicator_line_w}px`)
     indicator.value?.style?.setProperty('transform', `translateX(${x}px)`)

@@ -290,7 +290,7 @@ setZPXConfig({
 | @refresherStatusChange | 下拉刷新状态改变                                             | `参数1`:下拉刷新状态：default:默认状态；<br/>release-to-refresh:松手立即刷新；<br/>loading:刷新中；<br/>complete:刷新结束；<br/>go-f2:松手进入二楼 |
 | @loadMoreStatusChange  | 底部加载更多状态改变                                         | `参数1`:底部加载更多状态：default:默认状态；<br/>loading:加载中；<br/>no-more:没有更多数据；<br/>fail:加载失败 |
 | @keyboardHeightChange  | 聊天记录模式中键盘高度改变(仅App)                              | `参数1`:键盘高度，单位px                                       |
-| @hidedKeyboard         | 聊天记录模式中用户触摸列表导致键盘被自动隐藏时触发             | -                                                            |
+| @hidedKeyboard         | 聊天模式开启 `auto-hide-keyboard-when-chat` 后，触摸列表时触发。系统键盘已隐藏时也会通知自定义输入栏收起表情面板             | -                                                            |
 | @refresherF2Change     | 下拉进入二楼状态改变                                         | `参数1`:go(进入二楼)；close(退出二楼)                          |
 | @cellStyleChange       | 聊天记录模式中列表项的倒置样式改变。仅旧默认插槽需绑定到每个列表项的 `:style` 上 | `参数1`:cellStyle(UTSJSONObject)                               |
 
@@ -299,7 +299,7 @@ setZPXConfig({
 | 方法名           | 说明                                                         | 参数                                                         |
 | ---------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
 | reload           | 重新加载分页数据，pageNo恢复为默认值，相当于下拉刷新的效果   | -                                                            |
-| refresh          | 刷新列表数据，pageNo和pageSize不会重置，列表数据会重新从服务端获取。调用此方法时会自动触发@query，pageNo=1，pageSize=当前已加载总条数 | -                                                            |
+| refresh          | 从 `default-page-no` 开始刷新已加载的全部页，`@query` 的 pageSize 为已加载页数乘以每页条数。刷新后触底会继续请求下一页 | -                                                            |
 | complete         | 请求成功调用此方法，将请求的结果数组传递给z-paging-x处理     | `参数1(必填)`:请求结果数组；                                 |
 | completeByTotal  | 【通过total判断是否有更多数据】请求成功调用此方法(将此方法替换`complete`方法即可，此方法为`complete`方法的功能扩展，遵循`complete`原有规则) | `参数1(必填)`:请求结果数组；`参数2(必填)`:列表总长度；       |
 | completeByNoMore | 【自行判断是否有更多数据】请求结束(成功或者失败)调用此方法，将请求的结果传递给z-paging-x处理(将此方法替换`complete`方法即可，此方法为`complete`方法的功能扩展，遵循`complete`原有规则) | `参数1(必填)`:请求结果数组；`参数2(必填)`:是否没有更多数据，若为true则代表没有更多数据了； |

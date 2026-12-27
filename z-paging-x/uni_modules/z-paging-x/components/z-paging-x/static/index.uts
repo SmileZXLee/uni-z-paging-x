@@ -22,7 +22,12 @@ function _asciiToBase64(str: string): string {
 }
 
 function _svgToDataUrl(svg: string): string {
-  return 'data:image/svg+xml;base64,' + _asciiToBase64(svg);
+  let prefix = 'data:image/svg+xml;base64,';
+  // #ifdef APP-HARMONY && !VUE3-VAPOR
+  // 鸿蒙 VDOM 通过此通用前缀识别并解码内联 SVG。
+  prefix = 'data:image/*;base64,';
+  // #endif
+  return prefix + _asciiToBase64(svg);
 }
 
 // 下拉刷新箭头(向上)

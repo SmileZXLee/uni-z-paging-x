@@ -907,12 +907,13 @@ by ZXLee
   const base64BackToTopImg = ref(base64BackToTop)
   // 点击返回顶部class
   const backToTopClass = ref('zpx-back-to-top zpx-back-to-top-hide')
-  // 上次点击返回顶部的时间
-  const lastBackToTopShowTime = ref(0)
-  // 点击返回顶部显示的class是否在展示中，使得按钮展示/隐藏过度效果更自然
+  let backToTopVisible = false
+  let backToTopTimer: number = -1
+  // 隐藏过渡结束后再卸载按钮。
   const showBackToTopClass = ref(false)
   // z-paging-x内部判断的滚动是否有动画效果，-1代表采取默认状态，1代表有动画效果，0代表没有动画效果
   const privateScrollWithAnimation = ref(-1)
+  let scrollRequestId = 0
 
   // 聊天记录模式：是否第一页就已经没有更多数据(此时不显示顶部加载更多)
   const isFirstPageAndNoMore = ref(false)
@@ -933,8 +934,13 @@ by ZXLee
   let keyboardListenerId: number = -1
   // #endif
 
-  const isFirstPage = computed((): boolean => {
-    return pageNo.value === props.defaultPageNo;
+  // refresh 从起始页替换已加载的所有页，同时保留下一次触底所需的页码。
+  const replaceList = computed((): boolean => {
+    return pageNo.value === props.defaultPageNo || queryFrom.value === Enum.QueryFrom.Refresh;
+  })
+  const queryPageSize = computed((): number => {
+    const count = queryFrom.value === Enum.QueryFrom.Refresh ? pageNo.value - props.defaultPageNo + 1 : 1;
+    return count * props.defaultPageSize;
   })
   // 最终是否启用下拉刷新：聊天记录模式下不使用下拉刷新，layoutOnly(且未开启refresherOnly)或明确禁用refresherEnabled时均不开启
   const finalRefresherEnabled = computed((): boolean => {
@@ -1110,7 +1116,8 @@ by ZXLee
   })
   // 聊天记录模式：键盘弹出时slot=bottom下方的占位高度
   const chatKeyboardPlaceholderHeight = computed((): number => {
-    return props.useChatRecordMode && props.autoAdjustPositionWhenChat ? keyboardHeight.value : 0;
+    if (!props.useChatRecordMode || !props.autoAdjustPositionWhenChat || keyboardHeight.value <= 0) return 0;
+    return Math.max(0, keyboardHeight.value + props.chatAdjustPositionOffset);
   })
   // 底部安全区域占位高度：键盘弹出时不再占位(Android键盘高度不含底部安全区域，仍需占位)
   const finalSafeAreaBottom = computed((): number => {
@@ -1132,12 +1139,7 @@ by ZXLee
     return props.loadingMoreThemeStyle.length > 0 ? props.loadingMoreThemeStyle : props.defaultThemeStyle;
   })
   const finalScrollWithAnimation = computed((): boolean => {
-    if (privateScrollWithAnimation.value != -1) {
-      const scrollWithAnimation = privateScrollWithAnimation.value == 1;
-      privateScrollWithAnimation.value = -1;
-      return scrollWithAnimation;
-    }
-    return props.scrollWithAnimation;
+    return privateScrollWithAnimation.value == -1 ? props.scrollWithAnimation : privateScrollWithAnimation.value == 1;
   })
   const listItemIs = computed((): string => {
     return props.listIs === 'list-view' ? 'list-item' : 'view';
@@ -1179,35 +1181,45 @@ by ZXLee
     }
   }, { immediate: true })
 
-  //判断是否要显示返回顶部按钮
-  const _checkShouldShowBackToTop = (scrollTopValue: number) => {
-    if (!props.showBackToTop) {
-      showBackToTopClass.value = false;
-      return;
+  const _clearBackToTopTimer = () => {
+    if (backToTopTimer != -1) {
+      clearTimeout(backToTopTimer);
+      backToTopTimer = -1;
     }
-    if (scrollTopValue > props.backToTopThreshold) {
-      if (!showBackToTopClass.value) {
-        showBackToTopClass.value = true;
-        lastBackToTopShowTime.value = new Date().getTime();
-        setTimeout(() => {
-          backToTopClass.value = 'zpx-back-to-top zpx-back-to-top-show';
-        }, 300)
-      }
+  }
+  // 只在跨过阈值时切换状态。方向反转时取消旧动画的回调，避免按钮被延迟卸载。
+  const _checkShouldShowBackToTop = (scrollTopValue: number) => {
+    const visible = props.showBackToTop && scrollTopValue > props.backToTopThreshold;
+    if (visible == backToTopVisible) return;
+    backToTopVisible = visible;
+    _clearBackToTopTimer();
+    if (visible) {
+      showBackToTopClass.value = true;
+      backToTopTimer = setTimeout(() => {
+        backToTopTimer = -1;
+        backToTopClass.value = 'zpx-back-to-top zpx-back-to-top-show';
+      }, 16)
     } else {
-      if (showBackToTopClass.value) {
-        backToTopClass.value = 'zpx-back-to-top zpx-back-to-top-hide';
-        setTimeout(() => {
-          showBackToTopClass.value = false;
-        }, new Date().getTime() - lastBackToTopShowTime.value < 500 ? 0 : 300)
-      }
+      backToTopClass.value = 'zpx-back-to-top zpx-back-to-top-hide';
+      backToTopTimer = setTimeout(() => {
+        backToTopTimer = -1;
+        showBackToTopClass.value = false;
+      }, 300)
     }
   }
   // 滚动到指定位置，y为与顶部的距离，单位为px
   const scrollToY = (y: number, animate: boolean) => {
+    scrollRequestId++;
+    const requestId = scrollRequestId;
     privateScrollWithAnimation.value = animate ? 1 : 0;
     scrollTop.value = oldScrollTop.value;
     nextTick(() => {
+      if (requestId != scrollRequestId) return;
       scrollTop.value = y;
+      // 目标位置下发后再恢复默认动画。在 computed 内重置依赖会阻断鸿蒙 VDOM 后续更新。
+      nextTick(() => {
+        if (requestId == scrollRequestId) privateScrollWithAnimation.value = -1;
+      })
     })
   }
   // 滚动到顶部(聊天记录模式列表倒置时，视觉顶部为物理底部)
@@ -1257,7 +1269,7 @@ by ZXLee
     pageNo.value = props.defaultPageNo;
     forceHideLoadMore.value = true;
     customNoMore.value = -1;
-    if (props.showRefresherWhenReload && f2Phase.value !== 'open' && f2Phase.value !== 'ready') {
+    if (props.showRefresherWhenReload && finalRefresherEnabled.value && f2Phase.value !== 'open' && f2Phase.value !== 'ready') {
       nextTick(() => {
         refresherTriggered.value = true;
       })
@@ -1291,7 +1303,15 @@ by ZXLee
     }
     // #endif
     const wasTriggered = refresherTriggered.value;
+    // #ifdef APP-HARMONY
+    // 同步 complete 时先让原生刷新控件收到 true，否则同一帧的 true → false 会被合并。
+    if (wasTriggered) {
+      nextTick(() => { refresherTriggered.value = false; })
+    }
+    // #endif
+    // #ifndef APP-HARMONY
     refresherTriggered.value = false;
+    // #endif
     if (!wasTriggered && !showComplete) {
       refresherStatus.value = Enum.Refresher.Default;
       return;
@@ -1330,8 +1350,8 @@ by ZXLee
   // 聊天记录模式处理请求结果：数据保持服务端返回的“新→旧”顺序，列表倒置后第0项显示在底部；加载更多的历史消息拼接到数组末尾(视觉顶部)，因此不会引起当前可视区域跳动。
   // 若第一页就没有更多数据(不满一页)，则列表不倒置，此时数组需反转为“旧→新”并滚动到底部，使消息从顶部开始排列(与z-paging一致)
   const _chatComplete = (currentData: any[]) => {
-    if (isFirstPage.value) {
-      isFirstPageAndNoMore.value = loadMoreStatus.value === Enum.More.NoMore;
+    if (replaceList.value) {
+      isFirstPageAndNoMore.value = pageNo.value === props.defaultPageNo && loadMoreStatus.value === Enum.More.NoMore;
       totalData.value = isFirstPageAndNoMore.value ? [...currentData].reverse() : currentData;
       _chatScrollToBottomDelayed();
       return;
@@ -1361,8 +1381,8 @@ by ZXLee
     const finalData: any[] = data === null ? [] : data;
     isLoadFailed.value = false;
 
-    // 计算是否需要显示complete状态（refresherCompleteDelay > 0 且是用户主动下拉刷新或showRefresherWhenReload时为true）
-    const needCompleteDelay = props.refresherCompleteDelay > 0 && (queryFrom.value === Enum.QueryFrom.UserPullDown || props.showRefresherWhenReload);
+    // 只有实际展开的刷新头需要停留在完成状态。
+    const needCompleteDelay = props.refresherCompleteDelay > 0 && refresherTriggered.value;
 
     if (needCompleteDelay) {
       // 先设置为complete状态，显示完成文字和成功图标
@@ -1389,8 +1409,8 @@ by ZXLee
         loadMoreStatus.value = Enum.More.Default;
       }
     } else {
-      // 如果新增的数据数组长度为0 或者 新增的数组长度小于默认的pageSize，则没有更多数据了
-      if (finalData.length == 0 || (finalData.length > 0 && finalData.length < props.defaultPageSize)) {
+      // refresh 可能一次请求多页，按本次请求的条数判断是否还有更多数据。
+      if (finalData.length < queryPageSize.value || finalData.length == 0) {
         loadMoreStatus.value = Enum.More.NoMore;
       } else {
         loadMoreStatus.value = Enum.More.Default;
@@ -1399,14 +1419,14 @@ by ZXLee
     if (props.useChatRecordMode) {
       _chatComplete(currentData);
     } else {
-      // 如果是第一页，则覆盖当前数据；如果是加载更多，则拼接数据
-      if (isFirstPage.value) {
+      // 首次请求和整表刷新覆盖当前数据，加载更多时追加。
+      if (replaceList.value) {
         totalData.value = currentData;
       } else {
         totalData.value = totalData.value.concat(currentData);
       }
     }
-    if (isFirstPage.value && props.showRefresherUpdateTime) {
+    if (replaceList.value && props.showRefresherUpdateTime) {
       // 更新数据刷新时间
       updateRefesrherTime(props.refresherUpdateTimeKey);
       refresherTimeTextTimestamp.value = getTime();
@@ -1492,8 +1512,9 @@ by ZXLee
   // 聊天记录模式：用户触摸列表时自动隐藏键盘
   const _onListTouchstart = (_: UniTouchEvent) => {
     if (canShowF2.value && oldScrollTop.value <= 0 && f2Phase.value === 'idle') _measureF2();
-    if (props.useChatRecordMode && props.autoHideKeyboardWhenChat && keyboardHeight.value > 0) {
-      uni.hideKeyboard();
+    if (props.useChatRecordMode && props.autoHideKeyboardWhenChat) {
+      if (keyboardHeight.value > 0) uni.hideKeyboard();
+      // 表情面板展开时系统键盘高度为 0，仍需通知自定义输入栏收起面板。
       emit('hidedKeyboard');
     }
   }
@@ -1501,9 +1522,7 @@ by ZXLee
   // 聊天记录模式：键盘高度变化
   const _handleKeyboardHeightChange = (height: number) => {
     emit('keyboardHeightChange', height);
-    if (props.autoAdjustPositionWhenChat) {
-      keyboardHeight.value = height > 0 ? height + props.chatAdjustPositionOffset : 0;
-    }
+    keyboardHeight.value = height;
     if (props.autoToBottomWhenChat && height > 0) {
       nextTick(() => {
         scrollToBottom(false);
@@ -1523,20 +1542,10 @@ by ZXLee
   const completeByTotal = (data: null | any[], total: number) => {
     const finalData: any[] = data === null ? [] : data;
     nextTick(() => {
-      let nomore = false;
-      const realTotalDataCount = isFirstPage.value ? 0 : totalData.value.length;
-      const dataLength = finalData.length;
-      let exceedCount = realTotalDataCount + dataLength - total;
-      // 没有更多数据了
-      if (exceedCount >= 0) {
-        nomore = true;
-        // 仅截取total内部分的数据
-        exceedCount = props.defaultPageSize - exceedCount;
-        if (exceedCount > 0 && exceedCount < finalData.length) {
-          data = finalData.splice(0, exceedCount);
-        }
-      }
-      completeByNoMore(data, nomore);
+      const loaded = replaceList.value ? 0 : totalData.value.length;
+      const remaining = Math.max(0, total - loaded);
+      const rows = finalData.length > remaining ? finalData.slice(0, remaining) : finalData;
+      completeByNoMore(rows, finalData.length >= remaining);
     })
   }
   // 请求失败时调用此方法，展示对应的失败状态
@@ -1549,24 +1558,16 @@ by ZXLee
     }
     endRefresh();
   }
-  // 刷新列表数据，pageNo and pageSize不会重置，列表数据会重新从服务端获取
-  // 调用此方法时会自动触发queryList，pageNo=1，pageSize=总条数（前N页的总量）
-  // 刷新完成后继续滚动到底部，pageNo会继续累加
+  // 从配置的起始页刷新已加载的全部页，保留下一次触底所需的页码。
   const refresh = () => {
     // 没有数据时降级为reload
     if (totalData.value.length == 0) {
       reload();
       return;
     }
-    // 计算目标总条数（从第1页开始刷新，pageSize扩大到覆盖当前所有数据）
-    const targetTotal = pageNo.value * props.defaultPageSize;
-    isLoading.value = true;
-    // 重置pageNo为1，pageSize扩大为覆盖所有数据
-    pageNo.value = props.defaultPageNo;
-    // 触发query事件，from为refresh
     queryFrom.value = Enum.QueryFrom.Refresh;
     customNoMore.value = -1;
-    _emitQuery(props.defaultPageNo, targetTotal);
+    _emitQuery(props.defaultPageNo, queryPageSize.value);
   }
   // (仅listIs = scroll-view有效)子元素开始滚动时触发, return ture表示与子元素开启滚动协商
   const _onStartNestedScroll = (_: StartNestedScrollEvent): boolean => {
@@ -1774,9 +1775,9 @@ by ZXLee
   }
   // 处理加载更多数据
   const _handleLoadMore = () => {
-    if (!props.loadMoreEnabled || isLoading.value || loadMoreStatus.value === Enum.More.NoMore) return;
-    // 首屏失败后，收起吸顶页的 header 也可能触底，重试必须从第一页开始。
-    if (swiper != null && totalData.value.length == 0) return;
+    if (props.layoutOnly || props.refresherOnly || !props.loadMoreEnabled || isLoading.value || loadMoreStatus.value === Enum.More.NoMore) return;
+    // 空列表（包括首屏失败）触底不能跳过第一页。
+    if (totalData.value.length == 0) return;
     // 将底部加载更多状态设置为加载中
     loadMoreStatus.value = Enum.More.Loading;
     pageNo.value ++;
@@ -1898,6 +1899,7 @@ by ZXLee
   })
 
   onBeforeUnmount(() => {
+    _clearBackToTopTimer();
     _cleanRefresherCompleteDelayTimer();
     _cleanRefresherEndAnimateTimer();
     swiper?.register(props.swiperIndex, null);

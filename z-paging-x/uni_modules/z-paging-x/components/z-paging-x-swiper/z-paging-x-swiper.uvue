@@ -7,7 +7,7 @@
       <!-- #ifdef APP-IOS && !VUE3-VAPOR -->
       scroll-view-type="nested"
       <!-- #endif -->
-      <!-- #ifdef !APP-IOS && !VUE3-VAPOR -->
+      <!-- #ifdef APP-ANDROID && !VUE3-VAPOR -->
       :start-nested-scroll="true" :nested-scroll-child="listId(active)" @nestedprescroll="onNestedPreScroll"
       <!-- #endif -->
       @refresh="refreshActive">
@@ -43,7 +43,11 @@
     <!-- #ifndef APP -->
     </view>
     <!-- #endif -->
-    <swiper class="zpx-swiper" :current="active" @change="onChange" @transition="onTransition" @animationfinish="onFinish">
+    <swiper class="zpx-swiper" :current="active" @change="onChange" @transition="onTransition" @animationfinish="onFinish"
+      <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+      @touchstart="onSwipeStart" @touchend="onSwipeEnd" @touchcancel="cancelSwipe"
+      <!-- #endif -->
+    >
       <swiper-item v-for="(page, tabIndex) in pages" :key="tabIndex" class="zpx-swiper-item"
         <!-- #ifdef WEB -->
         @touchstart="onTouchStart(tabIndex, $event)" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
@@ -53,10 +57,10 @@
           :default-page-size="defaultPageSize" :clean-list-when-reload="false" :show-refresher-when-reload="false"
           <!-- #ifdef APP -->
           :refresher-enabled="false"
-          <!-- #ifdef !APP-IOS && !VUE3-VAPOR -->
+          <!-- #ifdef APP-ANDROID && !VUE3-VAPOR -->
           :custom-nested-scroll="true"
           <!-- #endif -->
-          <!-- #ifdef APP-IOS || VUE3-VAPOR -->
+          <!-- #ifdef APP-IOS || APP-HARMONY || VUE3-VAPOR -->
           associative-container="nested-scroll-view" :rebound="false"
           <!-- #endif -->
           <!-- #endif -->
@@ -115,6 +119,9 @@
   import { gc } from '../z-paging-x/config/index.uts'
   import Enum from '../z-paging-x/enums/index.uts'
   import { PagingSwiperContext, PagingSwiperList } from '../z-paging-x/types/swiper.uts'
+  // #ifdef APP-HARMONY && VUE3-VAPOR
+  import { useHarmonySwipe } from './harmony-swipe.uts'
+  // #endif
 
   type SwiperPage = { loaded: boolean, rows: any[] }
 
@@ -151,7 +158,7 @@
 
   // #ifdef APP
   const outer = ref<ZPagingXComponentPublicInstance | null>(null)
-  // #ifdef !APP-IOS && !VUE3-VAPOR
+  // #ifdef APP-ANDROID && !VUE3-VAPOR
   const onNestedPreScroll = (event: NestedPreScrollEvent, target: UniElement) => {
     const dy = Math.min(event.deltaY, headerHeight.value - target.scrollTop)
     if (dy <= 0) return
@@ -406,10 +413,16 @@
   }, { immediate: true })
   watch((): number => props.current, (index: number) => { select(index) })
 
+  // #ifdef APP-HARMONY && VUE3-VAPOR
+  const { onSwipeStart, onSwipeEnd, cancelSwipe } = useHarmonySwipe((): number => active.value, select)
+  // #endif
   const onChange = (event: SwiperChangeEvent) => {
     select(event.detail.current)
   }
   const onTransition = (event: SwiperTransitionEvent) => {
+    // #ifdef APP-HARMONY && VUE3-VAPOR
+    if (event.detail.dx != 0) cancelSwipe()
+    // #endif
     // #ifndef APP
     if (!switching) {
       const dx = event.detail.dx

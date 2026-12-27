@@ -1,0 +1,30 @@
+// 鸿蒙 Vapor 内层列表滚动后，swiper 有时收不到横向位移。仅在原生未开始切页时补一次切换。
+export function useHarmonySwipe(current: () => number, select: (index: number) => void) {
+  let index = -1
+  let startX = 0
+  let startY = 0
+
+  const cancelSwipe = () => { index = -1 }
+  const onSwipeStart = (event: UniTouchEvent) => {
+    if (event.touches.length != 1) {
+      cancelSwipe()
+      return
+    }
+    index = current()
+    // pageX、pageY 在按下时可能包含内层列表的滚动偏移。
+    startX = event.touches[0].clientX
+    startY = event.touches[0].clientY
+  }
+  const onSwipeEnd = (event: UniTouchEvent) => {
+    const from = index
+    cancelSwipe()
+    if (from < 0 || from != current() || event.changedTouches.length != 1) return
+    const point = event.changedTouches[0]
+    const dx = point.clientX - startX
+    const dy = point.clientY - startY
+    if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 2) {
+      select(from + (dx < 0 ? 1 : -1))
+    }
+  }
+  return { onSwipeStart, onSwipeEnd, cancelSwipe }
+}
