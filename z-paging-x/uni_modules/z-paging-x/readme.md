@@ -11,7 +11,7 @@
 
 > z-paging uniapp x版
 
-[![version](https://img.shields.io/badge/version-1.0.1-blue)](https://github.com/SmileZXLee/uni-z-paging-x)
+[![version](https://img.shields.io/badge/version-1.0.2-blue)](https://github.com/SmileZXLee/uni-z-paging-x)
 [![license](https://img.shields.io/github/license/SmileZXLee/uni-z-paging-x)](https://en.wikipedia.org/wiki/MIT_License)
 
 ***
@@ -162,6 +162,7 @@ setZPXConfig({
 | paging-style      | 自定义组件的样式                                             | Object  | {}     | -      |
 | default-theme-style | loading(下拉刷新、上拉加载更多)的主题样式                     | String  | black  | white  |
 | layout-only       | 是否只使用基础布局，设置为true后将关闭mounted自动请求数据、关闭下拉刷新和滚动到底部加载更多，强制隐藏空数据图 | Boolean | false  | true   |
+| refresher-only    | 仅使用下拉刷新，关闭挂载时的自动请求和触底加载，隐藏空数据图。下拉时监听 `@refresh`，处理完成后调用 `endRefresh()` | Boolean | false | true |
 
 #### list-view&scroll-view相关配置
 
@@ -242,6 +243,7 @@ setZPXConfig({
 
 | 参数             | 说明                                             | 类型   | 默认值           | 可选值 |
 | :--------------- | :----------------------------------------------- | :----- | :--------------- | :----- |
+| hide-empty-view  | 隐藏空数据和加载失败视图，包括自定义的 `#empty` 插槽 | Boolean | false | true |
 | empty-text       | 空数据描述文字                                   | String | 没有数据哦~      | -      |
 | empty-img        | 空数据图片，默认使用z-paging-x内置的图片         | String | -                | -      |
 | empty-error-text | 空数据加载失败文字                               | String | 很抱歉，加载失败 | -      |
@@ -303,7 +305,7 @@ setZPXConfig({
 | complete         | 请求成功调用此方法，将请求的结果数组传递给z-paging-x处理     | `参数1(必填)`:请求结果数组；                                 |
 | completeByTotal  | 【通过total判断是否有更多数据】请求成功调用此方法(将此方法替换`complete`方法即可，此方法为`complete`方法的功能扩展，遵循`complete`原有规则) | `参数1(必填)`:请求结果数组；`参数2(必填)`:列表总长度；       |
 | completeByNoMore | 【自行判断是否有更多数据】请求结束(成功或者失败)调用此方法，将请求的结果传递给z-paging-x处理(将此方法替换`complete`方法即可，此方法为`complete`方法的功能扩展，遵循`complete`原有规则) | `参数1(必填)`:请求结果数组；`参数2(必填)`:是否没有更多数据，若为true则代表没有更多数据了； |
-| completeByError  | 请求结束(失败)调用此方法，将自动展示失败页面                 | -                                                            |
+| completeByError  | 请求失败时调用。列表为空时显示加载失败视图，加载更多失败时保留已有数据，点击底部重试同一页 | - |
 | endRefresh       | 直接结束下拉刷新状态                                         | -                                                            |
 | scrollToTop      | 滚动到顶部                                                   | `参数1(必填)`:是否有动画效果                                 |
 | scrollToBottom   | 滚动到底部                                                   | `参数1(必填)`:是否有动画效果                                 |

@@ -1,3 +1,18 @@
+## 1.0.2（2026-12-27）
+1. `新增` `#cell` 行插槽，默认渲染 `v-model` 绑定的数据，也可通过 `cell-data` 传入分组或筛选后的数据。App 蒸汽模式下使用 `list-view` 和 `#cell` 可复用列表项，旧版默认插槽写法仍可使用。
+2. `新增` `z-paging-x-swiper` 组件，支持横滑切换选项卡、标签栏吸顶和独立分页。每个选项卡保留滚动位置，下拉刷新头显示在 banner 上方。
+3. `新增` `refresher-only` 仅启用下拉刷新，`hide-empty-view` 可隐藏空数据和加载失败视图。
+4. `新增` 点击返回顶部演示 `back-to-top-demo`，普通模式演示改用 `#cell` 和 `cell-data` 展示双列图片。
+5. `优化` 下拉进入二楼时，预览内容随下拉距离渐显，达到阈值后松手从当前位置展开，避免先回弹再进入二楼。
+6. `优化` App 端 `refresher-complete-duration` 默认值调整为 250ms。Android 松手后更快显示刷新状态，修复 iOS 下拉到一定距离后无法继续拖动的问题。
+7. `优化` 聊天模式开启 `auto-hide-keyboard-when-chat` 后，触摸列表时即使系统键盘已隐藏也会触发 `@hidedKeyboard`，方便收起表情面板。修复聊天记录加载动画不转和底部误显示刷新头的问题。
+8. `修复` 加载更多失败后页脚停留在加载中、重试跳页的问题（[#6](https://github.com/SmileZXLee/uni-z-paging-x/issues/6)），以及下拉刷新完成后无法继续加载的问题（[#7](https://github.com/SmileZXLee/uni-z-paging-x/issues/7)）。
+9. `修复` `refresh()` 刷新多页数据后触底重复请求的问题。`completeByTotal()` 按剩余条数截取数据，正确处理总数为 0 的情况，保留调用方传入的原数组。
+10. `修复` 蒸汽模式下空数据图偶发贴顶、VDOM 模式下空列表下拉刷新可能崩溃，以及鸿蒙端空数据内容被刷新头截断的问题（[#9](https://github.com/SmileZXLee/uni-z-paging-x/issues/9)）。
+11. `修复` iOS 和鸿蒙端 banner 无法随列表收起、标签栏无法吸顶的问题。修复鸿蒙端选项卡指示线偏移及蒸汽模式下列表滚动后无法横滑切页的问题。
+12. `修复` 鸿蒙端刷新图标缺失、同步调用 `complete()` 后刷新头未收回，以及 VDOM 模式下未绑定 `v-model` 时空数据视图不显示的问题。
+13. `修复` 快速上下滚动时返回顶部按钮意外消失的问题。
+
 ## 1.0.1（2026-09-14）
 1.`新增` 适配蒸汽模式(Vapor)：全局配置`setZPXConfig`在蒸汽模式下生效；空数据图在蒸汽模式及web端正确铺满居中；修复蒸汽模式下下拉刷新箭头与loading动画失效的问题；移除蒸汽模式已废弃的`rebound`、`custom-nested-scroll`、`space`等属性的使用。  
 2.`新增` 聊天记录模式：props：`use-chat-record-mode`、`auto-hide-keyboard-when-chat`、`auto-adjust-position-when-chat`、`chat-adjust-position-offset`、`auto-to-bottom-when-chat`、`show-chat-loading-when-reload`、`chat-loading-more-default-as-loading`；方法：`addChatRecordData`、`doChatRecordLoadMore`；events：`@cellStyleChange`、`@keyboardHeightChange`、`@hidedKeyboard`；slots：`chatLoading`、`chatNoMore`。  
